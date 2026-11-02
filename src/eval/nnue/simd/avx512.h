@@ -18,8 +18,6 @@
 
 #pragma once
 
-#if USE_SIMD && USE_AVX512
-
 #include <immintrin.h>
 
 #include <cstddef>
@@ -135,5 +133,3 @@ inline vepi32 dpbusd_i32(vepi32 sum, vepu8 u, vepi8 i) {
 }
 
 } // namespace minke::nnue::simd
-
-#endif
