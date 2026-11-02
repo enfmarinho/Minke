@@ -66,6 +66,12 @@ struct BoardState {
 };
 
 class Position {
+    struct NullBoardObserver {
+        void on_piece_move() {}
+        void on_piece_change() {}
+        void on_piece_mutate() {}
+    };
+
   public:
     Position() = default;
     ~Position() = default;
@@ -77,6 +83,8 @@ class Position {
     inline void chess960(bool c) { m_chess960 = c; }
 
     DirtyPiece make_move(Move move);
+    template <typename BoardObserver>
+    DirtyPiece make_move(Move move, BoardObserver observer);
     void unmake_move(Move move);
 
     void make_null_move();

@@ -260,7 +260,10 @@ void Position::remove_piece(const PieceSquare ps) {
     m_board[ps.sq] = EMPTY;
 }
 
-DirtyPiece Position::make_move(const Move move) {
+DirtyPiece Position::make_move(Move move) { return make_move(move, NullBoardObserver()); }
+
+template <typename BoardObserver>
+DirtyPiece Position::make_move(const Move move, BoardObserver observer) {
     m_history_stack[m_history_ply] = m_curr_state;
     ++m_history_ply;
     ++m_game_clock_ply;
