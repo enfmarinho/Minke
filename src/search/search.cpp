@@ -582,6 +582,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             }
         }
 
+        const int quiet_hist = move.is_quiet() ? td.search_history.quiet_score(td, move, ply) : 0;
+
         m_tt.prefetch(position.estimated_key_after(move));
         node.curr_pmove = {move, position.piece_at(move.from())};
         make_move(td, move);
@@ -619,6 +621,9 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
                     // Reduce based on correction history.
                     scaled_reduction -= std::min(complexity * 1024 / lmr_corrhist_divisor(), 2048); // capped at 2 plies
+
+                    scaled_reduction -= std::clamp(quiet_hist * 1024 / lmr_quiet_hist_divisor(),
+                                                   -lmr_hist_reduction_limit(), lmr_hist_reduction_limit());
 
                     scaled_reduction += lmr_ttmove_noisy_reduction() * (!ttmove.is_none() && ttmove.is_noisy());
                 } else {
