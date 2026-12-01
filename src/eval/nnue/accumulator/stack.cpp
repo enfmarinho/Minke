@@ -24,6 +24,7 @@
 #include "core/position.h"
 #include "core/types.h"
 #include "eval/nnue/accumulator/piece_square.h"
+#include "eval/nnue/accumulator/piece_square_pov.h"
 
 namespace minke::nnue::accumulator {
 
@@ -62,7 +63,7 @@ void Stack::update_pov(const Position &pos, const Color pov) {
 
     for (auto iter = m_psq_stack.rbegin() + 1; iter != m_psq_stack.rend(); ++iter) {
         if (iter->needs_refresh(pov, pos.king_sq(pov))) {
-            const Perspective &acc = m_finny_table.update(pos, pov);
+            const PieceSquarePov &acc = m_finny_table.update(pos, pov);
             head->refresh(acc, pov);
             break;
         } else if (iter->updated(pov)) {
@@ -74,7 +75,7 @@ void Stack::update_pov(const Position &pos, const Color pov) {
         }
     }
     assert(head->updated(pov));
-    assert(head->pov(pov) == Perspective(pos, pov));
+    assert(head->pov(pov) == PieceSquarePov(pos, pov));
 }
 
 } // namespace minke::nnue::accumulator

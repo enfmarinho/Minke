@@ -22,7 +22,7 @@
 
 #include "core/bitboard.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/perspective.h"
+#include "eval/nnue/accumulator/piece_square_pov.h"
 #include "eval/nnue/arch.h"
 
 namespace minke {
@@ -38,13 +38,13 @@ class FinnyTable {
 
     void reset();
 
-    const Perspective &update(const Position &pos, Color pov);
+    const PieceSquarePov &update(const Position &pos, Color pov);
 
   private:
     struct FinnyTableCache {
         std::array<Bitboard, 6> pt_bb;    // [piece_type]
         std::array<Bitboard, 2> color_bb; // [color]
-        Perspective perspective_acc;
+        PieceSquarePov perspective_acc;
 
         FinnyTableCache() { reset(); };
         ~FinnyTableCache() = default;

@@ -20,7 +20,7 @@
 
 #include "core/position.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/perspective.h"
+#include "eval/nnue/accumulator/piece_square_pov.h"
 #include "eval/nnue/arch.h"
 #include "utils/utils.h"
 
@@ -34,7 +34,7 @@ void FinnyTable::reset() {
                 side_buckets.reset();
 }
 
-const Perspective &FinnyTable::update(const Position &pos, const Color pov) {
+const PieceSquarePov &FinnyTable::update(const Position &pos, const Color pov) {
     const Square king_sq = pos.king_sq(pov);
     FinnyTableCache &cached_entry = get_cache(should_flip(king_sq), king_bucket_idx(king_sq, pov), pov);
 
@@ -76,7 +76,7 @@ const Perspective &FinnyTable::update(const Position &pos, const Color pov) {
         cached_entry.pt_bb[pt_idx] = pos.piece_bb(static_cast<PieceType>(pt_idx));
     }
 
-    assert(cached_entry.perspective_acc == Perspective(pos, pov));
+    assert(cached_entry.perspective_acc == PieceSquarePov(pos, pov));
 
     return cached_entry.perspective_acc;
 }

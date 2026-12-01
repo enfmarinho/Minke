@@ -31,30 +31,30 @@ class Position;
 
 namespace minke::nnue::accumulator {
 
-class alignas(64) Perspective {
+class alignas(64) PieceSquarePov {
   public:
-    Perspective() = default;
-    Perspective(const Position &pos, Color pov);
-    Perspective(const Perspective &copy) = default;
-    ~Perspective() = default;
+    PieceSquarePov() = default;
+    PieceSquarePov(const Position &pos, Color pov);
+    PieceSquarePov(const PieceSquarePov &copy) = default;
+    ~PieceSquarePov() = default;
 
-    Perspective &operator=(const Perspective &) = default;
+    PieceSquarePov &operator=(const PieceSquarePov &) = default;
 
     inline void reset() { std::memcpy(m_neurons.data(), network.ft_biases, sizeof(network.ft_biases)); }
 
     std::span<const int16_t, L1_SIZE> neurons() const { return m_neurons; }
 
-    void add(const Perspective &input, size_t add0);
-    void sub(const Perspective &input, size_t sub0);
-    void add_sub(const Perspective &input, size_t add0, size_t sub0);
-    void add_sub2(const Perspective &input, size_t add0, size_t sub0, size_t sub1);
-    void add2_sub2(const Perspective &input, size_t add0, size_t add1, size_t sub0, size_t sub1);
+    void add(const PieceSquarePov &input, size_t add0);
+    void sub(const PieceSquarePov &input, size_t sub0);
+    void add_sub(const PieceSquarePov &input, size_t add0, size_t sub0);
+    void add_sub2(const PieceSquarePov &input, size_t add0, size_t sub0, size_t sub1);
+    void add2_sub2(const PieceSquarePov &input, size_t add0, size_t add1, size_t sub0, size_t sub1);
 
     void self_add(size_t add0);
     void self_sub(size_t sub0);
     void self_add_sub(size_t add0, size_t sub0);
 
-    friend bool operator==(const Perspective &lhs, const Perspective &rhs);
+    friend bool operator==(const PieceSquarePov &lhs, const PieceSquarePov &rhs);
 
   private:
     std::array<int16_t, L1_SIZE> m_neurons;

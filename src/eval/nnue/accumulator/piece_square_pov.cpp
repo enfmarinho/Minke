@@ -16,7 +16,7 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "eval/nnue/accumulator/perspective.h"
+#include "eval/nnue/accumulator/piece_square_pov.h"
 
 #include <cstddef>
 #include <cstring>
@@ -26,7 +26,7 @@
 
 namespace minke::nnue::accumulator {
 
-Perspective::Perspective(const Position &pos, const Color pov) {
+PieceSquarePov::PieceSquarePov(const Position &pos, const Color pov) {
     // Debug-only constructor. Computes a `Perspective` from scratch and uses it as a
     // source of truth to validate incremental updates and finny tables.
     reset();
@@ -38,34 +38,34 @@ Perspective::Perspective(const Position &pos, const Color pov) {
     }
 }
 
-void Perspective::add(const Perspective &input, const size_t add0) {
+void PieceSquarePov::add(const PieceSquarePov &input, const size_t add0) {
     for (int column{0}; column < L1_SIZE; ++column) {
         m_neurons[column] = input.m_neurons[column] + network.ft_weights[add0 + column];
     }
 }
 
-void Perspective::sub(const Perspective &input, const size_t sub0) {
+void PieceSquarePov::sub(const PieceSquarePov &input, const size_t sub0) {
     for (int column{0}; column < L1_SIZE; ++column) {
         m_neurons[column] = input.m_neurons[column] - network.ft_weights[sub0 + column];
     }
 }
 
-void Perspective::add_sub(const Perspective &input, const size_t add0, const size_t sub0) {
+void PieceSquarePov::add_sub(const PieceSquarePov &input, const size_t add0, const size_t sub0) {
     for (int column{0}; column < L1_SIZE; ++column) {
         m_neurons[column] =
             input.m_neurons[column] + network.ft_weights[add0 + column] - network.ft_weights[sub0 + column];
     }
 }
 
-void Perspective::add_sub2(const Perspective &input, const size_t add0, const size_t sub0, const size_t sub1) {
+void PieceSquarePov::add_sub2(const PieceSquarePov &input, const size_t add0, const size_t sub0, const size_t sub1) {
     for (int column{0}; column < L1_SIZE; ++column) {
         m_neurons[column] = input.m_neurons[column] + network.ft_weights[add0 + column] -
                             network.ft_weights[sub0 + column] - network.ft_weights[sub1 + column];
     }
 }
 
-void Perspective::add2_sub2(const Perspective &input, const size_t add0, const size_t add1, const size_t sub0,
-                            const size_t sub1) {
+void PieceSquarePov::add2_sub2(const PieceSquarePov &input, const size_t add0, const size_t add1, const size_t sub0,
+                               const size_t sub1) {
     for (int column{0}; column < L1_SIZE; ++column) {
         m_neurons[column] = input.m_neurons[column] + network.ft_weights[add0 + column] +
                             network.ft_weights[add1 + column] - network.ft_weights[sub0 + column] -
@@ -73,13 +73,13 @@ void Perspective::add2_sub2(const Perspective &input, const size_t add0, const s
     }
 }
 
-void Perspective::self_add(const size_t add0) { add(*this, add0); }
+void PieceSquarePov::self_add(const size_t add0) { add(*this, add0); }
 
-void Perspective::self_sub(const size_t sub0) { sub(*this, sub0); }
+void PieceSquarePov::self_sub(const size_t sub0) { sub(*this, sub0); }
 
-void Perspective::self_add_sub(const size_t add0, const size_t sub0) { add_sub(*this, add0, sub0); }
+void PieceSquarePov::self_add_sub(const size_t add0, const size_t sub0) { add_sub(*this, add0, sub0); }
 
-bool operator==(const Perspective &lhs, const Perspective &rhs) {
+bool operator==(const PieceSquarePov &lhs, const PieceSquarePov &rhs) {
     for (size_t i = 0; i < lhs.m_neurons.size(); ++i) {
         if (lhs.m_neurons[i] != rhs.m_neurons[i])
             return false;
