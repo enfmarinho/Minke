@@ -23,7 +23,7 @@
 
 #include "core/position.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/state.h"
+#include "eval/nnue/accumulator/piece_square.h"
 
 namespace minke::nnue::accumulator {
 
@@ -31,8 +31,8 @@ void Stack::refresh(const Position &pos) {
     const auto &white_perspective_acc = m_finny_table.update(pos, WHITE);
     const auto &black_perspective_acc = m_finny_table.update(pos, BLACK);
 
-    m_stack.clear();
-    m_stack.emplace_back(white_perspective_acc, black_perspective_acc, pos.king_sq(WHITE), pos.king_sq(BLACK));
+    m_psq_stack.clear();
+    m_psq_stack.emplace_back(white_perspective_acc, black_perspective_acc, pos.king_sq(WHITE), pos.king_sq(BLACK));
 
     assert(m_stack.back().updated(WHITE));
     assert(m_stack.back().updated(BLACK));
@@ -43,24 +43,24 @@ void Stack::refresh(const Position &pos) {
 // TODO: simplify this API
 void Stack::push(const DirtyPiece dp, const Square white_king_sq, const Square black_king_sq) {
     assert(!m_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
-    m_stack.emplace_back(dp, white_king_sq, black_king_sq);
+    m_psq_stack.emplace_back(dp, white_king_sq, black_king_sq);
 }
 
-void Stack::pop() { m_stack.pop_back(); }
+void Stack::pop() { m_psq_stack.pop_back(); }
 
-const State &Stack::update_top(const Position &pos) {
+const PieceSquare &Stack::update_top(const Position &pos) {
     update_pov(pos, WHITE);
     update_pov(pos, BLACK);
-    return m_stack.back();
+    return m_psq_stack.back();
 }
 
 void Stack::update_pov(const Position &pos, const Color pov) {
-    auto head = m_stack.rbegin();
+    auto head = m_psq_stack.rbegin();
 
     if (head->updated(pov))
         return;
 
-    for (auto iter = m_stack.rbegin() + 1; iter != m_stack.rend(); ++iter) {
+    for (auto iter = m_psq_stack.rbegin() + 1; iter != m_psq_stack.rend(); ++iter) {
         if (iter->needs_refresh(pov, pos.king_sq(pov))) {
             const Perspective &acc = m_finny_table.update(pos, pov);
             head->refresh(acc, pov);

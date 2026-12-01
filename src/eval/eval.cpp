@@ -22,7 +22,7 @@
 
 #include "core/position.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/state.h"
+#include "eval/nnue/accumulator/piece_square.h"
 #include "eval/nnue/arch.h"
 #include "eval/nnue/inference.h"
 #include "search/search.h"
@@ -46,10 +46,10 @@ inline int apply_material_scaling(const Position& pos, ScoreType raw_eval) {
 
 } // namespace
 
-ScoreType evaluate(const Position& pos, const nnue::accumulator::State& acc_state) {
+ScoreType evaluate(const Position& pos, const nnue::accumulator::PieceSquare& psq_acc) {
     const int bucket = nnue::output_bucket(pos.piece_count());
 
-    return nnue::propagate(acc_state.pov(pos.stm()).neurons(), acc_state.pov(pos.nstm()).neurons(), bucket);
+    return nnue::propagate(psq_acc.pov(pos.stm()).neurons(), psq_acc.pov(pos.nstm()).neurons(), bucket);
 }
 
 ScoreType evaluate(ThreadData& td) { return evaluate(td.position, td.acc_stack.update_top(td.position)); }
