@@ -82,7 +82,7 @@ bool Position::set_fen(const std::string &fen) {
                 }
             }(piece_char);
 
-            add_piece({get_piece(pt, player), sq});
+            add_piece(get_piece(pt, player), sq);
 
             ++file;
         } else {
@@ -241,30 +241,63 @@ void Position::reset() {
     m_curr_state.reset();
 }
 
+template <bool HASH>
 void Position::add_piece(const PieceSquare ps) {
-    assert(ps.piece >= WHITE_PAWN && ps.piece <= BLACK_KING);
-    assert(ps.sq >= a1 && ps.sq <= h8);
-
-    Color color = get_color(ps.piece);
-    m_occupancies[color].set_sq(ps.sq);
-    m_pieces[ps.piece].set_sq(ps.sq);
-    m_board[ps.sq] = ps.piece;
+    add_piece(ps.piece, ps.sq);
 }
 
+template <bool HASH>
 void Position::remove_piece(const PieceSquare ps) {
-    assert(ps.piece >= WHITE_PAWN && ps.piece <= BLACK_KING);
-    assert(ps.sq >= a1 && ps.sq <= h8);
-
-    Color color = get_color(ps.piece);
-    m_occupancies[color].unset_sq(ps.sq);
-    m_pieces[ps.piece].unset_sq(ps.sq);
-    m_board[ps.sq] = EMPTY;
+    remove_piece(ps.piece, ps.sq);
 }
 
-DirtyPiece Position::make_move(Move move) { return make_move(move, NullBoardObserver()); }
+template <bool HASH>
+void Position::add_piece(Piece p, Square sq) {
+    assert(piece >= WHITE_PAWN && p <= BLACK_KING);
+    assert(sq >= a1 && sq <= h8);
+
+    m_occupancies[get_color(p)].set_sq(sq);
+    m_pieces[p].set_sq(sq);
+    m_board[sq] = p;
+
+    if constexpr (HASH) {
+        hash_piece_key({p, sq});
+    }
+}
+
+template <bool HASH>
+void Position::remove_piece(Piece p, Square sq) {
+    assert(piece >= WHITE_PAWN && p <= BLACK_KING);
+    assert(sq >= a1 && sq <= h8);
+
+    m_occupancies[get_color(p)].unset_sq(sq);
+    m_pieces[p].unset_sq(sq);
+    m_board[sq] = EMPTY;
+
+    if constexpr (HASH) {
+        hash_piece_key({p, sq});
+    }
+}
+
+template <bool HASH>
+void Position::move_piece(Piece p, Square from, Square to) {
+    m_board[from] = EMPTY;
+    m_board[to] = p;
+
+    const Bitboard mask = Bitboard(from) ^ Bitboard(to);
+    m_occupancies[get_color(p)] ^= mask;
+    m_pieces[p] ^= mask;
+
+    if constexpr (HASH) {
+        hash_piece_key({p, from});
+        hash_piece_key({p, to});
+    }
+}
+
+void Position::make_move(Move move) { return make_move(move, NullBoardObserver()); }
 
 template <typename BoardObserver>
-DirtyPiece Position::make_move(const Move move, BoardObserver observer) {
+void Position::make_move(const Move move, BoardObserver observer) {
     m_history_stack[m_history_ply] = m_curr_state;
     ++m_history_ply;
     ++m_game_clock_ply;
@@ -278,54 +311,51 @@ DirtyPiece Position::make_move(const Move move, BoardObserver observer) {
 
     m_curr_state.captured = piece_at(move.to());
 
-    const DirtyPiece dp = [&]() {
-        if (move.is_regular()) {
-            return make_regular(move);
-        } else if (move.is_capture() && !move.is_ep()) {
-            return make_capture(move);
-        } else if (move.is_castle()) {
-            m_curr_state.captured = EMPTY;
-            return make_castle(move);
-        } else if (move.is_promotion()) {
-            return make_promotion(move);
-        } else if (move.is_ep()) {
-            return make_en_passant(move);
-        } else {
-            __builtin_unreachable();
-        }
-    }();
+    if (move.is_regular()) {
+        make_regular(move, observer);
+    } else if (move.is_capture() && !move.is_ep()) {
+        make_capture(move, observer);
+    } else if (move.is_castle()) {
+        m_curr_state.captured = EMPTY;
+        make_castle(move, observer);
+    } else if (move.is_promotion()) {
+        make_promotion(move, observer);
+    } else if (move.is_ep()) {
+        make_en_passant(move, observer);
+    } else {
+        __builtin_unreachable();
+    }
+    observer.finalize(king_sq(WHITE), king_sq(BLACK));
 
     hash_castle_key();
     update_castling_rights(move);
     hash_castle_key();
 
-    hash_dirty_piece(dp);
     hash_side_key();
 
     change_side();
     calculate_aux_bbs();
-
-    return dp;
 }
 
-template DirtyPiece Position::make_move<nnue::accumulator::Observer>(const Move, nnue::accumulator::Observer);
+template void Position::make_move<nnue::accumulator::Observer>(const Move, nnue::accumulator::Observer);
+template void Position::make_move<Position::NullBoardObserver>(const Move, Position::NullBoardObserver);
 
-DirtyPiece Position::make_regular(const Move move) {
-    Square from = move.from();
-    Square to = move.to();
-    Piece piece = piece_at(from);
+template <typename BoardObserver>
+void Position::make_regular(const Move move, BoardObserver observer) {
+    const Square from = move.from();
+    const Square to = move.to();
+    const Piece piece = piece_at(from);
 
-    DirtyPiece dp;
-    dp.move_type = ADD_SUB;
-    dp.sub0 = {piece, from};
-    dp.add0 = {piece, to};
+    if (get_piece_type(piece, stm()) == KING) {
+        observer.on_king_being_moved(from, to, stm());
+    }
 
-    remove_piece(dp.sub0);
-    add_piece(dp.add0);
+    move_piece(piece, from, to);
+    observer.on_piece_move(piece, from, to);
 
     if (get_piece_type(piece, m_stm) == PAWN) {
         m_curr_state.fifty_move_ply = 0;
-        int pawn_offset = get_pawn_offset(m_stm);
+        const int pawn_offset = get_pawn_offset(m_stm);
         if (to - from == 2 * pawn_offset &&
             (attacks::pawn_attack(stm(), static_cast<Square>(to - pawn_offset)) &
              piece_bb(PAWN, nstm()))) { // Double push and there is a enemy pawn to en passant
@@ -333,97 +363,89 @@ DirtyPiece Position::make_regular(const Move move) {
             hash_ep_key();
         }
     }
-
-    return dp;
 }
 
-DirtyPiece Position::make_capture(const Move move) {
-    Square from = move.from();
-    Square to = move.to();
-    Piece piece = piece_at(from);
+template <typename BoardObserver>
+void Position::make_capture(const Move move, BoardObserver observer) {
+    const Square from = move.from();
+    const Square to = move.to();
+    const Piece piece = piece_at(from);
+    Piece final_piece = piece;
 
     m_curr_state.fifty_move_ply = 0;
     m_curr_state.captured = piece_at(to);
     assert(m_curr_state.captured != EMPTY && get_piece_type(m_curr_state.captured) != KING);
 
-    DirtyPiece dp;
-    dp.move_type = ADD_SUB2;
-    dp.sub0 = {piece, from};
-    dp.sub1 = {m_curr_state.captured, to};
-    dp.add0 = {piece, to};
+    if (get_piece_type(piece) == KING) {
+        observer.on_king_being_moved(from, to, stm());
+    } else if (move.is_promotion()) {
+        final_piece = get_piece(move.promotee(), stm());
+    }
 
-    if (move.is_promotion())
-        dp.add0.piece = get_piece(move.promotee(), m_stm);
+    remove_piece(piece, from);
+    observer.on_piece_remove(piece, from);
 
-    remove_piece(dp.sub0);
-    remove_piece(dp.sub1);
-    add_piece(dp.add0);
-
-    return dp;
+    remove_piece(m_curr_state.captured, to);
+    add_piece(final_piece, to);
+    observer.on_piece_mutate(m_curr_state.captured, final_piece, to);
 }
 
-DirtyPiece Position::make_castle(const Move move) {
-    Square king_from = move.from();
-    Piece king = piece_at(king_from);
+template <typename BoardObserver>
+void Position::make_castle(const Move move, BoardObserver observer) {
+    const Square king_from = move.from();
+    const Piece king = piece_at(king_from);
 
-    Square rook_from = move.to(); // castling is encoded as king takes rook
-    Piece rook = piece_at(rook_from);
+    const Square rook_from = move.to(); // castling is encoded as king takes rook
+    const Piece rook = piece_at(rook_from);
 
-    auto [king_to, rook_to] = castling_to_sqs(king_from, rook_from);
+    const auto [king_to, rook_to] = castling_to_sqs(king_from, rook_from);
 
-    DirtyPiece dp;
-    dp.move_type = ADD2_SUB2;
-    dp.sub0 = {king, king_from};
-    dp.sub1 = {rook, rook_from};
-    dp.add0 = {king, king_to};
-    dp.add1 = {rook, rook_to};
+    observer.on_king_being_moved(king_from, king_to, stm());
 
-    remove_piece(dp.sub0);
-    remove_piece(dp.sub1);
-    add_piece(dp.add0);
-    add_piece(dp.add1);
+    remove_piece(king, king_from);
+    observer.on_piece_remove(king, king_from);
+    remove_piece(rook, rook_from);
+    observer.on_piece_remove(rook, rook_from);
 
-    return dp;
+    add_piece(king, king_to);
+    observer.on_piece_add(king, king_to);
+    add_piece(rook, rook_to);
+    observer.on_piece_add(rook, rook_to);
 }
 
-DirtyPiece Position::make_promotion(const Move move) {
+template <typename BoardObserver>
+void Position::make_promotion(const Move move, BoardObserver observer) {
+    // capture promotions are handled in make_capture
+
     const Square from = move.from();
     const Square to = move.to();
 
     m_curr_state.fifty_move_ply = 0;
 
-    DirtyPiece dp;
-    dp.move_type = ADD_SUB;
-    dp.sub0 = {piece_at(from), from};
-    dp.add0 = {get_piece(move.promotee(), m_stm), to};
+    const Piece pawn = piece_at(from);
+    const Piece promotee = get_piece(move.promotee(), stm());
 
-    remove_piece(dp.sub0);
-    add_piece(dp.add0);
-
-    return dp;
+    remove_piece(pawn, from);
+    add_piece(promotee, to);
+    observer.on_piece_promotion(pawn, promotee, from, to);
 }
 
-DirtyPiece Position::make_en_passant(const Move move) {
-    Square from = move.from();
-    Square to = move.to();
-    Piece piece = piece_at(from);
-    Square captured_square = static_cast<Square>(to - static_cast<int>(get_pawn_offset(m_stm)));
-    Piece captured = piece_at(captured_square);
+template <typename BoardObserver>
+void Position::make_en_passant(const Move move, BoardObserver observer) {
+    const Square from = move.from();
+    const Square to = move.to();
+    const Piece piece = piece_at(from);
+    const Square captured_square = static_cast<Square>(to - static_cast<int>(get_pawn_offset(m_stm)));
+    const Piece captured = piece_at(captured_square);
 
     m_curr_state.fifty_move_ply = 0;
     m_curr_state.captured = captured;
 
-    DirtyPiece dp;
-    dp.move_type = ADD_SUB2;
-    dp.sub0 = {piece, from};
-    dp.sub1 = {captured, captured_square};
-    dp.add0 = {piece, to};
+    remove_piece(captured, captured_square);
+    observer.on_piece_remove(captured, captured_square);
 
-    remove_piece(dp.sub0);
-    remove_piece(dp.sub1);
-    add_piece(dp.add0);
-
-    return dp;
+    move_piece(piece, from, to);
+    observer.on_piece_move(piece, from, to);
 }
 
 void Position::update_castling_rights(const Move move) {

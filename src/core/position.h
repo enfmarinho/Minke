@@ -87,9 +87,9 @@ class Position {
     void reset();
     inline void chess960(bool c) { m_chess960 = c; }
 
-    DirtyPiece make_move(Move move);
+    void make_move(Move move);
     template <typename BoardObserver>
-    DirtyPiece make_move(Move move, BoardObserver observer);
+    void make_move(Move move, BoardObserver observer);
     void unmake_move(Move move);
 
     void make_null_move();
@@ -169,14 +169,28 @@ class Position {
     std::pair<Square, Square> castling_to_sqs(Square king_from, Square rook_from) const;
 
   private:
+    template <bool HASH = true>
+    void add_piece(Piece p, Square sq);
+    template <bool HASH = true>
+    void remove_piece(Piece p, Square sq);
+    template <bool HASH = true>
+    void move_piece(Piece p, Square from, Square to);
+
+    template <bool HASH = true>
     void add_piece(PieceSquare ps);
+    template <bool HASH = true>
     void remove_piece(PieceSquare ps);
 
-    DirtyPiece make_regular(Move move);
-    DirtyPiece make_capture(Move move);
-    DirtyPiece make_castle(Move move);
-    DirtyPiece make_promotion(Move move);
-    DirtyPiece make_en_passant(Move move);
+    template <typename BoardObserver>
+    void make_regular(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_capture(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_castle(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_promotion(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_en_passant(Move move, BoardObserver observer);
 
     void update_castling_rights(Move move);
     void calculate_aux_bbs();
