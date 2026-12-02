@@ -44,8 +44,8 @@ struct Observer {
     void on_piece_add(Piece piece, Square sq) { m_context.add.push({piece, sq}); }
     void on_piece_remove(Piece piece, Square sq) { m_context.sub.push({piece, sq}); }
     void on_piece_move(Piece piece, Square from, Square to) {
-        m_context.add.push({piece, from});
-        m_context.sub.push({piece, to});
+        m_context.add.push({piece, to});
+        m_context.sub.push({piece, from});
     }
     void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {
         m_context.add.push({new_piece, sq});

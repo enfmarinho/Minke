@@ -35,14 +35,14 @@ void Stack::refresh(const Position &pos) {
     m_psq_stack.clear();
     m_psq_stack.emplace_back(white_perspective_acc, black_perspective_acc);
 
-    assert(m_stack.back().updated(WHITE));
-    assert(m_stack.back().updated(BLACK));
-    assert(m_stack.back().pov(WHITE) == Perspective(pos, WHITE));
-    assert(m_stack.back().pov(BLACK) == Perspective(pos, BLACK));
+    assert(m_psq_stack.back().updated_psq(WHITE));
+    assert(m_psq_stack.back().updated_psq(BLACK));
+    assert(m_psq_stack.back().psq_pov(WHITE) == PieceSquarePov(pos, WHITE));
+    assert(m_psq_stack.back().psq_pov(BLACK) == PieceSquarePov(pos, BLACK));
 }
 
 Observer Stack::push() {
-    assert(!m_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
+    assert(!m_psq_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
     m_psq_stack.emplace_back();
     return m_psq_stack.back().observer();
 }
@@ -74,8 +74,8 @@ void Stack::update_pov(const Position &pos, const Color pov) {
             break;
         }
     }
-    assert(head->updated(pov));
-    assert(head->pov(pov) == PieceSquarePov(pos, pov));
+    assert(head->updated_psq(pov));
+    assert(head->psq_pov(pov) == PieceSquarePov(pos, pov));
 }
 
 } // namespace minke::nnue::accumulator

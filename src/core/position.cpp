@@ -243,7 +243,7 @@ void Position::reset() {
 
 template <bool HASH>
 void Position::add_piece(Piece p, Square sq) {
-    assert(piece >= WHITE_PAWN && p <= BLACK_KING);
+    assert(p >= WHITE_PAWN && p <= BLACK_KING);
     assert(sq >= a1 && sq <= h8);
 
     m_occupancies[get_color(p)].set_sq(sq);
@@ -257,7 +257,7 @@ void Position::add_piece(Piece p, Square sq) {
 
 template <bool HASH>
 void Position::remove_piece(Piece p, Square sq) {
-    assert(piece >= WHITE_PAWN && p <= BLACK_KING);
+    assert(p >= WHITE_PAWN && p <= BLACK_KING);
     assert(sq >= a1 && sq <= h8);
 
     m_occupancies[get_color(p)].unset_sq(sq);
@@ -1041,8 +1041,8 @@ bool Position::is_fifty_move_draw() const {
 }
 
 void Position::hash_piece_key(const Piece piece, const Square sq) {
-    assert(ps.piece >= WHITE_PAWN && ps.piece <= BLACK_KING);
-    assert(ps.sq >= a1 && ps.sq <= h8);
+    assert(piece >= WHITE_PAWN && piece <= BLACK_KING);
+    assert(sq >= a1 && sq <= h8);
 
     const HashType psq_key = zobrist::piece_square_key(piece, sq);
     board_state().position_hash ^= psq_key;
@@ -1051,7 +1051,7 @@ void Position::hash_piece_key(const Piece piece, const Square sq) {
     } else if (get_color(piece) == WHITE) {
         board_state().white_non_pawn_hash ^= psq_key;
     } else {
-        assert(get_color(ps.piece) == BLACK);
+        assert(get_color(piece) == BLACK);
         board_state().black_non_pawn_hash ^= psq_key;
     }
 

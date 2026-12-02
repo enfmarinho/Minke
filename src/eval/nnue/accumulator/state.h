@@ -42,9 +42,9 @@ class alignas(64) State {
 
   private:
     alignas(64) std::array<PieceSquarePov, 2> m_psq_accs;
-    UpdateContext m_context;
+    UpdateContext m_context{};
 
-    std::array<bool, 2> m_updated;
+    std::array<bool, 2> m_updated{};
 };
 
 } // namespace minke::nnue::accumulator

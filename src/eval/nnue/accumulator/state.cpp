@@ -27,17 +27,20 @@ namespace minke::nnue::accumulator {
 State::State(const PieceSquarePov& white_pov_acc, const PieceSquarePov& black_pov_acc) {
     m_psq_accs[WHITE] = white_pov_acc;
     m_psq_accs[BLACK] = black_pov_acc;
+
+    m_updated[WHITE] = true;
+    m_updated[BLACK] = true;
 }
 
 void State::update_psq(const PieceSquarePov& prev_perspective_acc, Color pov) {
     if (m_updated[pov])
         return;
 
-    const Square king_sq = a1;
+    const Square king_sq = m_context.king_sqs[pov];
     const size_t add_size = m_context.add.size();
     const size_t sub_size = m_context.sub.size();
     // clang-format off
-    if (sub_size == 1 && sub_size == 1) {
+    if (add_size == 1 && sub_size == 1) {
         m_psq_accs[pov].add_sub(prev_perspective_acc,
                                         feature_idx(m_context.add[0], king_sq, pov),
                                         feature_idx(m_context.sub[0], king_sq, pov));
@@ -60,7 +63,10 @@ void State::update_psq(const PieceSquarePov& prev_perspective_acc, Color pov) {
     m_updated[pov] = true;
 }
 
-void State::refresh_psq(const PieceSquarePov& acc, Color pov) { m_psq_accs[pov] = acc; }
+void State::refresh_psq(const PieceSquarePov& acc, Color pov) {
+    m_psq_accs[pov] = acc;
+    m_updated[pov] = true;
+}
 
 bool State::updated_psq(Color pov) const { return m_updated[pov]; }
 
