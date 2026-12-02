@@ -34,12 +34,14 @@ struct UpdateContext {
 struct Observer {
     UpdateContext& m_context;
 
-    void on_king_being_moved(Square from, Square to, Color c);
-    void on_piece_add(Piece piece, Square sq);
-    void on_piece_remove(Piece piece, Square sq);
-    void on_piece_move(Piece piece, Square from, Square to);
-    void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq);
-    void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to);
+    void on_king_being_moved(Square from, Square to, Color c) {}
+    void on_piece_add(Piece piece, Square sq) {}
+    void on_piece_remove(Piece piece, Square sq) {}
+    void on_piece_move(Piece piece, Square from, Square to) {}
+    void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {}
+    void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to) {}
+
+    void finalize(Square white_king_sq, Square black_king_sq) {}
 };
 
 } // namespace minke::nnue::accumulator
