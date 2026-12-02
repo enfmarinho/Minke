@@ -75,8 +75,8 @@ inline void make_move(ThreadData &td, Move move) {
 }
 
 inline void unmake_move(ThreadData &td, Move move) {
-    td.position.unmake_move(move);
     td.acc_stack.pop();
+    td.position.unmake_move(move);
 }
 
 inline void make_null_move(ThreadData &td) { td.position.make_null_move(); }
