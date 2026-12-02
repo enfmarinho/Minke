@@ -23,8 +23,8 @@
 
 #include "core/position.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/piece_square.h"
 #include "eval/nnue/accumulator/piece_square_pov.h"
+#include "eval/nnue/accumulator/state.h"
 
 namespace minke::nnue::accumulator {
 
@@ -33,7 +33,7 @@ void Stack::refresh(const Position &pos) {
     const auto &black_perspective_acc = m_finny_table.update(pos, BLACK);
 
     m_psq_stack.clear();
-    m_psq_stack.emplace_back(white_perspective_acc, black_perspective_acc, pos.king_sq(WHITE), pos.king_sq(BLACK));
+    m_psq_stack.emplace_back(white_perspective_acc, black_perspective_acc);
 
     assert(m_stack.back().updated(WHITE));
     assert(m_stack.back().updated(BLACK));
@@ -41,15 +41,15 @@ void Stack::refresh(const Position &pos) {
     assert(m_stack.back().pov(BLACK) == Perspective(pos, BLACK));
 }
 
-// TODO: simplify this API
-void Stack::push(const DirtyPiece dp, const Square white_king_sq, const Square black_king_sq) {
+Observer Stack::push() {
     assert(!m_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
-    m_psq_stack.emplace_back(dp, white_king_sq, black_king_sq);
+    m_psq_stack.emplace_back();
+    return m_psq_stack.back().observer();
 }
 
 void Stack::pop() { m_psq_stack.pop_back(); }
 
-const PieceSquare &Stack::update_top(const Position &pos) {
+const State &Stack::update_top(const Position &pos) {
     update_pov(pos, WHITE);
     update_pov(pos, BLACK);
     return m_psq_stack.back();
@@ -58,17 +58,17 @@ const PieceSquare &Stack::update_top(const Position &pos) {
 void Stack::update_pov(const Position &pos, const Color pov) {
     auto head = m_psq_stack.rbegin();
 
-    if (head->updated(pov))
+    if (head->updated_psq(pov))
         return;
 
     for (auto iter = m_psq_stack.rbegin() + 1; iter != m_psq_stack.rend(); ++iter) {
-        if (iter->needs_refresh(pov, pos.king_sq(pov))) {
+        if (iter->needs_refresh_psq(pov)) {
             const PieceSquarePov &acc = m_finny_table.update(pos, pov);
-            head->refresh(acc, pov);
+            head->refresh_psq(acc, pov);
             break;
-        } else if (iter->updated(pov)) {
+        } else if (iter->updated_psq(pov)) {
             while (iter != head) {
-                (iter - 1)->update(iter->pov(pov), pov);
+                (iter - 1)->update_psq(iter->psq_pov(pov), pov);
                 --iter;
             }
             break;

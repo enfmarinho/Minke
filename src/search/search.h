@@ -29,6 +29,7 @@
 #include "core/types.h"
 #include "eval/eval.h"
 #include "eval/nnue/accumulator/stack.h"
+#include "eval/nnue/accumulator/state.h"
 #include "search/correction.h"
 #include "search/history.h"
 #include "search/pv_list.h"
@@ -69,8 +70,8 @@ struct ThreadData {
 };
 
 inline void make_move(ThreadData &td, Move move) {
-    DirtyPiece dp = td.position.make_move(move);
-    td.acc_stack.push(dp, td.position.king_sq(WHITE), td.position.king_sq(BLACK));
+    nnue::accumulator::Observer observer = td.acc_stack.push();
+    td.position.make_move(move, observer);
 }
 
 inline void unmake_move(ThreadData &td, Move move) {

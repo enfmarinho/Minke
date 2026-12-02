@@ -67,9 +67,12 @@ struct BoardState {
 
 class Position {
     struct NullBoardObserver {
+        void on_king_being_moved() {}
+        void on_piece_add() {}
+        void on_piece_remove() {}
         void on_piece_move() {}
-        void on_piece_change() {}
         void on_piece_mutate() {}
+        void on_piece_promotion();
     };
 
   public:

@@ -33,6 +33,7 @@
 #include "core/movegen.h"
 #include "core/types.h"
 #include "core/zobrist.h"
+#include "eval/nnue/accumulator/observer.h"
 #include "search/cuckoo.h"
 #include "utils/utils.h"
 
@@ -306,6 +307,8 @@ DirtyPiece Position::make_move(const Move move, BoardObserver observer) {
 
     return dp;
 }
+
+template DirtyPiece Position::make_move<nnue::accumulator::Observer>(const Move, nnue::accumulator::Observer);
 
 DirtyPiece Position::make_regular(const Move move) {
     Square from = move.from();

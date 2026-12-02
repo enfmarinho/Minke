@@ -23,22 +23,24 @@
 #include "core/position.h"
 #include "core/types.h"
 #include "eval/nnue/accumulator/finny_table.h"
-#include "eval/nnue/accumulator/piece_square.h"
+#include "eval/nnue/accumulator/state.h"
 
 namespace minke::nnue::accumulator {
 
 class Stack {
   public:
+    Stack() = default; // TODO: resize stack at build time to `MAX_SEARCH_DEPTH`
+    ~Stack() = default;
     void refresh(const Position &pos);
 
     void pop();
-    void push(DirtyPiece dp, Square white_king_sq, Square black_king_sq);
-    const PieceSquare &update_top(const Position &pos);
+    Observer push();
+    const State &update_top(const Position &pos);
 
   private:
     void update_pov(const Position &pos, Color pov);
 
-    std::vector<PieceSquare> m_psq_stack;
+    std::vector<State> m_psq_stack;
     FinnyTable m_finny_table;
 };
 
