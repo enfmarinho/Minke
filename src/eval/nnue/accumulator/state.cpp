@@ -24,12 +24,9 @@
 
 namespace minke::nnue::accumulator {
 
-State::State(Position& pos) {
-    // TODO
-}
-
 State::State(const PieceSquarePov& white_pov_acc, const PieceSquarePov& black_pov_acc) {
-    // TODO
+    m_psq_accs[WHITE] = white_pov_acc;
+    m_psq_accs[BLACK] = black_pov_acc;
 }
 
 void State::update_psq(const PieceSquarePov& prev_perspective_acc, Color pov) {
@@ -41,16 +38,16 @@ void State::update_psq(const PieceSquarePov& prev_perspective_acc, Color pov) {
     const size_t sub_size = m_context.sub.size();
     // clang-format off
     if (sub_size == 1 && sub_size == 1) {
-        m_perspective_accs[pov].add_sub(prev_perspective_acc,
+        m_psq_accs[pov].add_sub(prev_perspective_acc,
                                         feature_idx(m_context.add[0], king_sq, pov),
                                         feature_idx(m_context.sub[0], king_sq, pov));
     } else if (add_size == 1 && sub_size == 2) {
-        m_perspective_accs[pov].add_sub2(prev_perspective_acc,
+        m_psq_accs[pov].add_sub2(prev_perspective_acc,
                                          feature_idx(m_context.add[0], king_sq, pov),
                                          feature_idx(m_context.sub[0], king_sq, pov),
                                          feature_idx(m_context.sub[1], king_sq, pov));
     } else if (add_size == 2 && sub_size == 2) {
-        m_perspective_accs[pov].add2_sub2(prev_perspective_acc,
+        m_psq_accs[pov].add2_sub2(prev_perspective_acc,
                                           feature_idx(m_context.add[0], king_sq, pov),
                                           feature_idx(m_context.add[1], king_sq, pov),
                                           feature_idx(m_context.sub[0], king_sq, pov),
@@ -63,13 +60,13 @@ void State::update_psq(const PieceSquarePov& prev_perspective_acc, Color pov) {
     m_updated[pov] = true;
 }
 
-void State::refresh_psq(const PieceSquarePov& acc, Color pov) { m_perspective_accs[pov] = acc; }
+void State::refresh_psq(const PieceSquarePov& acc, Color pov) { m_psq_accs[pov] = acc; }
 
 bool State::updated_psq(Color pov) const { return m_updated[pov]; }
 
 bool State::needs_refresh_psq(Color pov) const { return m_context.psq_needs_refresh[pov]; };
 
-const PieceSquarePov& State::psq_pov(Color pov) const { return m_perspective_accs[pov]; }
+const PieceSquarePov& State::psq_pov(Color pov) const { return m_psq_accs[pov]; }
 
 Observer State::observer() { return Observer{m_context}; }
 

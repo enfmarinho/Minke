@@ -21,32 +21,45 @@
 #include <array>
 
 #include "core/types.h"
+#include "eval/nnue/arch.h"
 #include "utils/static_vector.h"
 
 namespace minke::nnue::accumulator {
 
-struct PieceSquare {
-    Piece piece;
-    Square sq;
-};
-
 struct UpdateContext {
     std::array<bool, 2> psq_needs_refresh{};
-    StaticVector<PieceSquare, 2> add;
-    StaticVector<PieceSquare, 2> sub;
+    StaticVector<PieceSquare, 2> add{};
+    StaticVector<PieceSquare, 2> sub{};
+
+    std::array<Square, 2> king_sqs{};
 };
 
 struct Observer {
     UpdateContext& m_context;
 
-    void on_king_being_moved(Square from, Square to, Color c) {}
-    void on_piece_add(Piece piece, Square sq) {}
-    void on_piece_remove(Piece piece, Square sq) {}
-    void on_piece_move(Piece piece, Square from, Square to) {}
-    void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {}
-    void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to) {}
+    void on_king_being_moved(Square from, Square to, Color c) {
+        m_context.psq_needs_refresh[c] |= should_flip(from) != should_flip(to);
+        m_context.psq_needs_refresh[c] |= king_bucket_idx(from, c) != king_bucket_idx(to, c);
+    }
+    void on_piece_add(Piece piece, Square sq) { m_context.add.push({piece, sq}); }
+    void on_piece_remove(Piece piece, Square sq) { m_context.sub.push({piece, sq}); }
+    void on_piece_move(Piece piece, Square from, Square to) {
+        m_context.add.push({piece, from});
+        m_context.sub.push({piece, to});
+    }
+    void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {
+        m_context.add.push({new_piece, sq});
+        m_context.sub.push({old_piece, sq});
+    }
+    void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to) {
+        m_context.add.push({new_piece, to});
+        m_context.sub.push({old_piece, from});
+    }
 
-    void finalize(Square white_king_sq, Square black_king_sq) {}
+    void finalize(Square white_king_sq, Square black_king_sq) {
+        m_context.king_sqs[WHITE] = white_king_sq;
+        m_context.king_sqs[BLACK] = black_king_sq;
+    }
 };
 
 } // namespace minke::nnue::accumulator

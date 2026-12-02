@@ -20,7 +20,6 @@
 
 #include <array>
 
-#include "core/position.h"
 #include "core/types.h"
 #include "eval/nnue/accumulator/observer.h"
 #include "eval/nnue/accumulator/piece_square_pov.h"
@@ -30,7 +29,6 @@ namespace minke::nnue::accumulator {
 class alignas(64) State {
   public:
     State() = default;
-    State(Position& pos);
     State(const PieceSquarePov& white_pov_acc, const PieceSquarePov& black_pov_acc);
     ~State() = default;
 
@@ -43,7 +41,7 @@ class alignas(64) State {
     Observer observer();
 
   private:
-    alignas(64) std::array<PieceSquarePov, 2> m_perspective_accs;
+    alignas(64) std::array<PieceSquarePov, 2> m_psq_accs;
     UpdateContext m_context;
 
     std::array<bool, 2> m_updated;
