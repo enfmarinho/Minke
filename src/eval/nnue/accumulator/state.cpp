@@ -24,6 +24,12 @@
 
 namespace minke::nnue::accumulator {
 
+State::State() {
+    m_context = UpdateContext();
+    m_updated[WHITE] = false;
+    m_updated[BLACK] = false;
+}
+
 State::State(const PieceSquarePov& white_pov_acc, const PieceSquarePov& black_pov_acc) {
     m_psq_accs[WHITE] = white_pov_acc;
     m_psq_accs[BLACK] = black_pov_acc;
