@@ -25,6 +25,11 @@
 
 namespace minke::nnue::accumulator {
 
+struct PieceSquare {
+    Piece piece;
+    Square sq;
+};
+
 struct UpdateContext {
     std::array<bool, 2> psq_needs_refresh{};
     StaticVector<PieceSquare, 2> add;

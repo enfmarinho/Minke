@@ -24,9 +24,6 @@
 namespace minke {
 struct ThreadData;
 class Position;
-namespace nnue::accumulator {
-class PieceSquare;
-}
 
 namespace eval {
 

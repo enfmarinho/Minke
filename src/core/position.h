@@ -176,11 +176,6 @@ class Position {
     template <bool HASH = true>
     void move_piece(Piece p, Square from, Square to);
 
-    template <bool HASH = true>
-    void add_piece(PieceSquare ps);
-    template <bool HASH = true>
-    void remove_piece(PieceSquare ps);
-
     template <typename BoardObserver>
     void make_regular(Move move, BoardObserver observer);
     template <typename BoardObserver>
@@ -204,8 +199,7 @@ class Position {
     bool pawn_pseudo_legal(Square from, Square to, Move move) const;
     bool castling_pseudo_legal(Square from, Square to, PieceType moved_piece_type) const;
 
-    void hash_dirty_piece(DirtyPiece dp);
-    void hash_piece_key(PieceSquare ps);
+    void hash_piece_key(Piece p, Square sq);
     void hash_castle_key();
     void hash_ep_key();
     void hash_side_key();

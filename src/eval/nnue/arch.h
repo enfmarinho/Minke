@@ -21,6 +21,7 @@
 #include <cstdint>
 
 #include "core/types.h"
+#include "eval/nnue/accumulator/observer.h"
 #include "utils/utils.h"
 
 namespace minke::nnue {
@@ -106,7 +107,7 @@ inline size_t feature_idx(const Piece piece, const Square sq, const Square king_
     return idx * L1_SIZE;
 }
 
-inline size_t feature_idx(const PieceSquare ps, const Square king_sq, const Color pov) {
+inline size_t feature_idx(const accumulator::PieceSquare ps, const Square king_sq, const Color pov) {
     return feature_idx(ps.piece, ps.sq, king_sq, pov);
 }
 
