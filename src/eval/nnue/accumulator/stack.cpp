@@ -66,15 +66,16 @@ void Stack::update_pov(const Position &pos, const Color pov) {
         head->refresh_psq(acc, pov);
     } else {
         for (auto iter = m_psq_stack.rbegin() + 1; iter != m_psq_stack.rend(); ++iter) {
-            if (iter->needs_refresh_psq(pov)) {
-                const PieceSquarePov &acc = m_finny_table.update(pos, pov);
-                head->refresh_psq(acc, pov);
-                break;
-            } else if (iter->updated_psq(pov)) {
+            if (iter->updated_psq(pov)) {
                 while (iter != head) {
                     (iter - 1)->update_psq(iter->psq_pov(pov), pov);
                     --iter;
                 }
+                break;
+            }
+            if (iter->needs_refresh_psq(pov)) {
+                const PieceSquarePov &acc = m_finny_table.update(pos, pov);
+                head->refresh_psq(acc, pov);
                 break;
             }
         }
