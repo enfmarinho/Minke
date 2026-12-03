@@ -211,7 +211,7 @@ void Worker::init_pos_randomly() {
     }
 
     // initialize engine for search
-    m_engine.main_td().acc_stack.refresh(pos);
+    m_engine.main_td().acc_stack.reset(pos);
     m_engine.new_game();
     m_games.reset(pos);
 }

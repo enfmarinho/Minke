@@ -31,7 +31,7 @@ class Stack {
   public:
     Stack() = default; // TODO: resize stack at build time to `MAX_SEARCH_DEPTH`
     ~Stack() = default;
-    void refresh(const Position &pos);
+    void reset(const Position &pos);
 
     void pop();
     Observer push();
