@@ -21,6 +21,7 @@
 #include <array>
 
 #include "core/types.h"
+#include "eval/nnue/accumulator/threats.h"
 #include "eval/nnue/arch.h"
 #include "utils/static_vector.h"
 
@@ -30,6 +31,10 @@ struct UpdateContext {
     std::array<bool, 2> psq_needs_refresh{};
     StaticVector<PieceSquare, 2> add{};
     StaticVector<PieceSquare, 2> sub{};
+
+    std::array<bool, 2> threats_needs_refresh{};
+    StaticVector<ThreatDelta, MAX_THREATS_FEATURES> threats_added;
+    StaticVector<ThreatDelta, MAX_THREATS_FEATURES> threats_removed;
 
     std::array<Square, 2> king_sqs{};
 };

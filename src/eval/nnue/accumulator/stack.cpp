@@ -35,8 +35,8 @@ void Stack::reset(const Position &pos) {
     m_psq_stack.clear();
     m_psq_stack.emplace_back(white_perspective_acc, black_perspective_acc);
 
-    assert(m_psq_stack.back().updated_psq(WHITE));
-    assert(m_psq_stack.back().updated_psq(BLACK));
+    assert(m_psq_stack.back().psq_updated(WHITE));
+    assert(m_psq_stack.back().psq_updated(BLACK));
     assert(m_psq_stack.back().psq_pov(WHITE) == Psq(pos, WHITE));
     assert(m_psq_stack.back().psq_pov(BLACK) == Psq(pos, BLACK));
 }
@@ -58,29 +58,29 @@ const State &Stack::update_top(const Position &pos) {
 void Stack::update_pov(const Position &pos, const Color pov) {
     auto head = m_psq_stack.rbegin();
 
-    if (head->updated_psq(pov))
+    if (head->psq_updated(pov))
         return;
 
-    if (head->needs_refresh_psq(pov)) {
+    if (head->psq_needs_refresh(pov)) {
         const Psq &acc = m_finny_table.update(pos, pov);
         head->refresh_psq(acc, pov);
     } else {
         for (auto iter = m_psq_stack.rbegin() + 1; iter != m_psq_stack.rend(); ++iter) {
-            if (iter->updated_psq(pov)) {
+            if (iter->psq_updated(pov)) {
                 while (iter != head) {
                     (iter - 1)->update_psq(iter->psq_pov(pov), pov);
                     --iter;
                 }
                 break;
             }
-            if (iter->needs_refresh_psq(pov)) {
+            if (iter->psq_needs_refresh(pov)) {
                 const Psq &acc = m_finny_table.update(pos, pov);
                 head->refresh_psq(acc, pov);
                 break;
             }
         }
     }
-    assert(head->updated_psq(pov));
+    assert(head->psq_updated(pov));
     assert(head->psq_pov(pov) == Psq(pos, pov));
 }
 

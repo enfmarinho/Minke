@@ -26,20 +26,27 @@ namespace minke::nnue::accumulator {
 
 State::State() {
     m_context = UpdateContext();
-    m_updated[WHITE] = false;
-    m_updated[BLACK] = false;
+
+    m_psq_updated[WHITE] = false;
+    m_psq_updated[BLACK] = false;
+
+    m_threats_updated[WHITE] = false;
+    m_threats_updated[BLACK] = false;
 }
 
 State::State(const Psq& white_pov_acc, const Psq& black_pov_acc) {
     m_psq_accs[WHITE] = white_pov_acc;
     m_psq_accs[BLACK] = black_pov_acc;
 
-    m_updated[WHITE] = true;
-    m_updated[BLACK] = true;
+    m_psq_updated[WHITE] = true;
+    m_psq_updated[BLACK] = true;
+
+    m_threats_updated[WHITE] = false;
+    m_threats_updated[BLACK] = false;
 }
 
 void State::update_psq(const Psq& prev_perspective_acc, Color pov) {
-    if (m_updated[pov])
+    if (m_psq_updated[pov])
         return;
 
     const Square king_sq = m_context.king_sqs[pov];
@@ -66,19 +73,39 @@ void State::update_psq(const Psq& prev_perspective_acc, Color pov) {
     }
     // clang-format on
 
-    m_updated[pov] = true;
+    m_psq_updated[pov] = true;
 }
 
 void State::refresh_psq(const Psq& acc, Color pov) {
     m_psq_accs[pov] = acc;
-    m_updated[pov] = true;
+    m_psq_updated[pov] = true;
 }
 
-bool State::updated_psq(Color pov) const { return m_updated[pov]; }
+bool State::psq_updated(Color pov) const { return m_psq_updated[pov]; }
 
-bool State::needs_refresh_psq(Color pov) const { return m_context.psq_needs_refresh[pov]; };
+bool State::psq_needs_refresh(Color pov) const { return m_context.psq_needs_refresh[pov]; };
 
 const Psq& State::psq_pov(Color pov) const { return m_psq_accs[pov]; }
+
+void State::update_threats(const Threats& prev_pov_acc, Color pov) {
+    // TODO
+}
+
+void State::refresh_threats(const Threats& acc, Color pov) {
+    // TODO
+}
+
+bool State::threats_updated(Color pov) const {
+    // TODO
+}
+
+bool State::threats_needs_refresh(Color pov) const {
+    // TODO
+}
+
+const Threats& State::threats_pov(Color pov) const {
+    // TODO
+}
 
 Observer State::observer() { return Observer{m_context}; }
 

@@ -23,6 +23,7 @@
 #include "core/types.h"
 #include "eval/nnue/accumulator/observer.h"
 #include "eval/nnue/accumulator/psq.h"
+#include "eval/nnue/accumulator/threats.h"
 
 namespace minke::nnue::accumulator {
 
@@ -34,17 +35,25 @@ class alignas(64) State {
 
     void update_psq(const Psq& prev_pov_acc, Color pov);
     void refresh_psq(const Psq& acc, Color pov);
-    bool updated_psq(Color pov) const;
-    bool needs_refresh_psq(Color pov) const;
+    bool psq_updated(Color pov) const;
+    bool psq_needs_refresh(Color pov) const;
     const Psq& psq_pov(Color pov) const;
+
+    void update_threats(const Threats& prev_pov_acc, Color pov);
+    void refresh_threats(const Threats& acc, Color pov);
+    bool threats_updated(Color pov) const;
+    bool threats_needs_refresh(Color pov) const;
+    const Threats& threats_pov(Color pov) const;
 
     Observer observer();
 
   private:
     alignas(64) std::array<Psq, 2> m_psq_accs;
+    alignas(64) std::array<Threats, 2> m_threats_accs;
     UpdateContext m_context;
 
-    std::array<bool, 2> m_updated;
+    std::array<bool, 2> m_psq_updated;
+    std::array<bool, 2> m_threats_updated;
 };
 
 } // namespace minke::nnue::accumulator
