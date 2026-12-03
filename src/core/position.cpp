@@ -156,7 +156,7 @@ std::string Position::get_fen() const {
             const Piece &piece = piece_at(get_square(file, rank));
             const Color color = get_color(piece);
             const PieceType piece_type = get_piece_type(piece, color);
-            if (piece == EMPTY) {
+            if (piece == PIECE_NONE) {
                 ++counter;
                 continue;
             } else if (counter > 0) {
@@ -229,7 +229,7 @@ std::string Position::get_fen() const {
 
 void Position::reset() {
     for (int sqi = a1; sqi <= h8; ++sqi)
-        m_board[sqi] = EMPTY;
+        m_board[sqi] = PIECE_NONE;
     for (size_t i = 0; i < 12; ++i) {
         m_pieces[i] = Bitboard::EMPTY;
     }
@@ -262,7 +262,7 @@ void Position::remove_piece(Piece p, Square sq) {
 
     m_occupancies[get_color(p)].unset_sq(sq);
     m_pieces[p].unset_sq(sq);
-    m_board[sq] = EMPTY;
+    m_board[sq] = PIECE_NONE;
 
     if constexpr (HASH) {
         hash_piece_key(p, sq);
@@ -271,7 +271,7 @@ void Position::remove_piece(Piece p, Square sq) {
 
 template <bool HASH>
 void Position::move_piece(Piece p, Square from, Square to) {
-    m_board[from] = EMPTY;
+    m_board[from] = PIECE_NONE;
     m_board[to] = p;
 
     const Bitboard mask = Bitboard(from) ^ Bitboard(to);
@@ -306,7 +306,7 @@ void Position::make_move(const Move move, BoardObserver observer) {
     } else if (move.is_capture() && !move.is_ep()) {
         make_capture(move, observer);
     } else if (move.is_castle()) {
-        m_curr_state.captured = EMPTY;
+        m_curr_state.captured = PIECE_NONE;
         make_castle(move, observer);
     } else if (move.is_promotion()) {
         make_promotion(move, observer);
@@ -364,7 +364,7 @@ void Position::make_capture(const Move move, BoardObserver observer) {
 
     m_curr_state.fifty_move_ply = 0;
     m_curr_state.captured = piece_at(to);
-    assert(m_curr_state.captured != EMPTY && get_piece_type(m_curr_state.captured) != KING);
+    assert(m_curr_state.captured != PIECE_NONE && get_piece_type(m_curr_state.captured) != KING);
 
     if (get_piece_type(piece) == KING) {
         observer.on_king_being_moved(from, to, stm());
@@ -537,7 +537,7 @@ void Position::make_null_move() {
     ++m_history_ply;
 
     m_curr_state.ply_from_null = 0;
-    m_curr_state.captured = EMPTY;
+    m_curr_state.captured = PIECE_NONE;
     ++m_curr_state.fifty_move_ply;
     ++m_game_clock_ply;
     if (m_curr_state.en_passant != NO_SQ) {
@@ -565,7 +565,7 @@ HashType Position::estimated_key_after(const Move move) const {
     HashType key = hash() ^ zobrist::color_key();
     key ^= zobrist::piece_square_key(piece, from) ^ zobrist::piece_square_key(piece, to);
 
-    if (captured != EMPTY) {
+    if (captured != PIECE_NONE) {
         key ^= zobrist::piece_square_key(captured, to);
     }
 
@@ -640,7 +640,7 @@ void Position::calculate_hashes() {
     for (int sqi = a1; sqi <= h8; sqi++) {
         const Square sq = static_cast<Square>(sqi);
         const Piece piece = piece_at(sq);
-        if (piece != EMPTY) {
+        if (piece != PIECE_NONE) {
             hash_piece_key(piece, sq);
         }
     }
@@ -763,19 +763,19 @@ bool Position::is_pseudo_legal(const Move move) const {
 
     const Piece captured_piece = [&]() {
         if (move.is_castle()) {
-            return EMPTY;
+            return PIECE_NONE;
         }
         return piece_at(to);
     }();
 
     // No piece in "from" square or piece is not stm
-    if (moved_piece == EMPTY || get_color(moved_piece) != m_stm)
+    if (moved_piece == PIECE_NONE || get_color(moved_piece) != m_stm)
         return false;
-    if (captured_piece != EMPTY && get_color(captured_piece) == m_stm) // stm piece on "to" square
+    if (captured_piece != PIECE_NONE && get_color(captured_piece) == m_stm) // stm piece on "to" square
         return false;
-    if (move.is_capture() && !move.is_ep() && captured_piece == EMPTY)
+    if (move.is_capture() && !move.is_ep() && captured_piece == PIECE_NONE)
         return false;
-    if ((!move.is_capture() || move.is_ep()) && captured_piece != EMPTY)
+    if ((!move.is_capture() || move.is_ep()) && captured_piece != PIECE_NONE)
         return false;
     if (moved_pt != PAWN && (move.is_ep() || move.is_promotion()))
         return false;
@@ -814,7 +814,8 @@ bool Position::pawn_pseudo_legal(const Square from, const Square to, const Move 
         if (!attacks::pawn_attack(stm(), from).is_set(to))
             return false;
     } else if (from + 2 * pawn_offset == to) {
-        if (get_rank(from) != get_pawn_start_rank(m_stm) || piece_at(static_cast<Square>(from + pawn_offset)) != EMPTY)
+        if (get_rank(from) != get_pawn_start_rank(m_stm) ||
+            piece_at(static_cast<Square>(from + pawn_offset)) != PIECE_NONE)
             return false;
     } else if (from + pawn_offset != to) {
         return false;
@@ -897,7 +898,7 @@ bool Position::has_upcoming_repetition(const int ply) const {
             }
 
             Piece piece = piece_at(from);
-            assert(piece != EMPTY);
+            assert(piece != PIECE_NONE);
 
             return get_color(piece) == stm();
         }

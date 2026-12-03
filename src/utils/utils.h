@@ -52,7 +52,7 @@ inline PieceType get_piece_type(Piece piece, Color color) {
 }
 
 inline PieceType get_piece_type(Piece piece) {
-    assert(piece >= WHITE_PAWN && piece <= EMPTY);
+    assert(piece >= WHITE_PAWN && piece <= PIECE_NONE);
     if (piece >= 6)
         return static_cast<PieceType>(piece - 6);
     return static_cast<PieceType>(piece);

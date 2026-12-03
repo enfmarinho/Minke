@@ -74,7 +74,7 @@ struct PieceMove {
     Move move;
     Piece piece;
 
-    static constexpr PieceMove none() { return {Move::none(), EMPTY}; }
+    static constexpr PieceMove none() { return {Move::none(), PIECE_NONE}; }
 
     constexpr bool is_none() const { return move.is_none(); }
     constexpr explicit operator bool() const { return !is_none(); }

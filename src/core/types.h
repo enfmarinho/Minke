@@ -52,7 +52,7 @@ enum PieceType : uint8_t {
     ROOK,
     QUEEN,
     KING,
-    NONE,
+    PIECE_TYPE_NONE,
     PIECE_TYPE_NB
 };
 
@@ -71,7 +71,7 @@ enum Piece : uint8_t {
     BLACK_QUEEN,
     BLACK_KING,
 
-    EMPTY,
+    PIECE_NONE,
     PIECE_NB
 };
 

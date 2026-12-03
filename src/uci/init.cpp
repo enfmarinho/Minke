@@ -56,7 +56,7 @@ void init_search_params() {
         SEE_VALUES[pt] = piece_values[pt];
         SEE_VALUES[pt + COLOR_OFFSET] = piece_values[pt];
     }
-    SEE_VALUES[EMPTY] = 0;
+    SEE_VALUES[PIECE_NONE] = 0;
 
     for (int depth = 1; depth < 64; ++depth) {
         for (int move_counter = 1; move_counter < 64; ++move_counter) {

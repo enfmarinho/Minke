@@ -103,7 +103,7 @@ void History::update_noisy_history_score(const Position &position, const Move mo
     Square to = move.to();
     PieceType moved_pt = get_piece_type(position.piece_at(move.from()));
     PieceType captured_pt = get_piece_type(position.piece_at(to));
-    if (captured_pt == NONE)
+    if (captured_pt == PIECE_TYPE_NONE)
         captured_pt = PAWN;
     m_noisy_history[position.stm()][moved_pt][to][captured_pt][position.is_threatened(to)].update_score(bonus);
 }

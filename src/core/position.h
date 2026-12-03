@@ -49,7 +49,7 @@ struct BoardState {
     void reset() {
         checkers = 0;
         pins = 0;
-        captured = EMPTY;
+        captured = PIECE_NONE;
         fifty_move_ply = 0;
         ply_from_null = 0;
         castling_rights = NO_CASTLING;
