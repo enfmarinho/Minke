@@ -79,11 +79,5 @@ void Psq::self_sub(const size_t sub0) { sub(*this, sub0); }
 
 void Psq::self_add_sub(const size_t add0, const size_t sub0) { add_sub(*this, add0, sub0); }
 
-bool operator==(const Psq &lhs, const Psq &rhs) {
-    for (size_t i = 0; i < lhs.m_neurons.size(); ++i) {
-        if (lhs.m_neurons[i] != rhs.m_neurons[i])
-            return false;
-    }
-    return true;
-}
+bool operator==(const Psq &lhs, const Psq &rhs) { return lhs.m_neurons == rhs.m_neurons; }
 } // namespace minke::nnue::accumulator
