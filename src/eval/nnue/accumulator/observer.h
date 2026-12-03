@@ -37,26 +37,31 @@ struct UpdateContext {
 struct Observer {
     UpdateContext& m_context;
 
-    void on_king_being_moved(Square from, Square to, Color c) {
+    inline void on_king_being_moved(Square from, Square to, Color c) {
         m_context.psq_needs_refresh[c] |= should_flip(from) != should_flip(to);
         m_context.psq_needs_refresh[c] |= king_bucket_idx(from, c) != king_bucket_idx(to, c);
     }
-    void on_piece_add(Piece piece, Square sq) { m_context.add.push({piece, sq}); }
-    void on_piece_remove(Piece piece, Square sq) { m_context.sub.push({piece, sq}); }
-    void on_piece_move(Piece piece, Square from, Square to) {
+
+    inline void on_piece_add(Piece piece, Square sq) { m_context.add.push({piece, sq}); }
+
+    inline void on_piece_remove(Piece piece, Square sq) { m_context.sub.push({piece, sq}); }
+
+    inline void on_piece_move(Piece piece, Square from, Square to) {
         m_context.add.push({piece, to});
         m_context.sub.push({piece, from});
     }
-    void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {
+
+    inline void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {
         m_context.add.push({new_piece, sq});
         m_context.sub.push({old_piece, sq});
     }
-    void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to) {
+
+    inline void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to) {
         m_context.add.push({new_piece, to});
         m_context.sub.push({old_piece, from});
     }
 
-    void finalize(Square white_king_sq, Square black_king_sq) {
+    inline void finalize(Square white_king_sq, Square black_king_sq) {
         m_context.king_sqs[WHITE] = white_king_sq;
         m_context.king_sqs[BLACK] = black_king_sq;
     }
