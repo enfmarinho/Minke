@@ -19,6 +19,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 namespace minke {
@@ -55,6 +56,7 @@ enum PieceType : uint8_t {
     PIECE_TYPE_NONE,
     PIECE_TYPE_NB
 };
+constexpr size_t PIECE_TYPE_COUNT = PIECE_TYPE_NONE;
 
 enum Piece : uint8_t {
     WHITE_PAWN,
@@ -74,6 +76,7 @@ enum Piece : uint8_t {
     PIECE_NONE,
     PIECE_NB
 };
+constexpr size_t PIECE_COUNT = PIECE_NONE;
 
 enum CastlingRights : uint8_t {
     NO_CASTLING,
