@@ -30,7 +30,7 @@ Threats::Threats(const Position &pos, Color c) {
     for (int sqi1 = a1; sqi1 <= h8; ++sqi1) {
         const Square sq1 = static_cast<Square>(sqi1);
         const Piece attacker = pos.piece_at(sq1);
-        if (attacker == EMPTY) {
+        if (attacker == PIECE_NONE) {
             continue;
         }
         for (int sqi2 = a1; sqi2 <= h8; ++sqi2) {
@@ -39,7 +39,7 @@ Threats::Threats(const Position &pos, Color c) {
             }
             const Square sq2 = static_cast<Square>(sqi2);
             const Piece victim = pos.piece_at(sq2);
-            if (victim == EMPTY) {
+            if (victim == PIECE_NONE) {
                 continue;
             }
             const std::optional<size_t> index = feature_idx(attacker, sq1, victim, sq2);
