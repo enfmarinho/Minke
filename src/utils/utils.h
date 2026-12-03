@@ -26,13 +26,13 @@
 namespace minke {
 
 template <typename TYPE>
-inline void set_bits(TYPE &bits, TYPE mask) {
+constexpr inline void set_bits(TYPE &bits, TYPE mask) {
     bits |= mask;
 }
 template void set_bits<uint8_t>(uint8_t &bits, uint8_t mask);
 
 template <typename TYPE>
-inline void unset_mask(TYPE &bits, TYPE mask) {
+constexpr inline void unset_mask(TYPE &bits, TYPE mask) {
     bits &= (~mask);
 }
 template void unset_mask<uint8_t>(uint8_t &bits, uint8_t mask);
@@ -43,30 +43,30 @@ constexpr inline int get_rank(Square sq) { return sq >> 3; }
 // Returns the file of "sq"
 constexpr inline int get_file(Square sq) { return sq & 0b111; }
 
-inline Piece get_piece(PieceType piece_type, Color color) {
+constexpr inline Piece get_piece(PieceType piece_type, Color color) {
     return static_cast<Piece>(piece_type + color * COLOR_OFFSET);
 }
 
-inline PieceType get_piece_type(Piece piece, Color color) {
+constexpr inline PieceType get_piece_type(Piece piece, Color color) {
     return static_cast<PieceType>(piece - color * COLOR_OFFSET);
 }
 
-inline PieceType get_piece_type(Piece piece) {
+constexpr inline PieceType get_piece_type(Piece piece) {
     assert(piece >= WHITE_PAWN && piece <= PIECE_NONE);
     if (piece >= 6)
         return static_cast<PieceType>(piece - 6);
     return static_cast<PieceType>(piece);
 }
 
-inline Color get_color(Piece piece) { return static_cast<Color>(piece / COLOR_OFFSET); }
+constexpr inline Color get_color(Piece piece) { return static_cast<Color>(piece / COLOR_OFFSET); }
 
-inline Square get_square(int file, int rank) { return static_cast<Square>(rank * 8 + file); }
+constexpr inline Square get_square(int file, int rank) { return static_cast<Square>(rank * 8 + file); }
 
-inline int get_pawn_start_rank(Color color) { return color == WHITE ? 1 : 6; }
+constexpr inline int get_pawn_start_rank(Color color) { return color == WHITE ? 1 : 6; }
 
-inline int get_pawn_promotion_rank(Color color) { return color == WHITE ? 7 : 0; }
+constexpr inline int get_pawn_promotion_rank(Color color) { return color == WHITE ? 7 : 0; }
 
-inline Direction get_pawn_offset(Color color) { return color == WHITE ? NORTH : SOUTH; }
+constexpr inline Direction get_pawn_offset(Color color) { return color == WHITE ? NORTH : SOUTH; }
 
 #if defined(__linux__)
 #include <sys/mman.h>
