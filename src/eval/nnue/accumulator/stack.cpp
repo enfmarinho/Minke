@@ -23,7 +23,7 @@
 
 #include "core/position.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/piece_square_pov.h"
+#include "eval/nnue/accumulator/psq.h"
 #include "eval/nnue/accumulator/state.h"
 
 namespace minke::nnue::accumulator {
@@ -37,8 +37,8 @@ void Stack::refresh(const Position &pos) {
 
     assert(m_psq_stack.back().updated_psq(WHITE));
     assert(m_psq_stack.back().updated_psq(BLACK));
-    assert(m_psq_stack.back().psq_pov(WHITE) == PieceSquarePov(pos, WHITE));
-    assert(m_psq_stack.back().psq_pov(BLACK) == PieceSquarePov(pos, BLACK));
+    assert(m_psq_stack.back().psq_pov(WHITE) == Psq(pos, WHITE));
+    assert(m_psq_stack.back().psq_pov(BLACK) == Psq(pos, BLACK));
 }
 
 Observer Stack::push() {
@@ -62,7 +62,7 @@ void Stack::update_pov(const Position &pos, const Color pov) {
         return;
 
     if (head->needs_refresh_psq(pov)) {
-        const PieceSquarePov &acc = m_finny_table.update(pos, pov);
+        const Psq &acc = m_finny_table.update(pos, pov);
         head->refresh_psq(acc, pov);
     } else {
         for (auto iter = m_psq_stack.rbegin() + 1; iter != m_psq_stack.rend(); ++iter) {
@@ -74,14 +74,14 @@ void Stack::update_pov(const Position &pos, const Color pov) {
                 break;
             }
             if (iter->needs_refresh_psq(pov)) {
-                const PieceSquarePov &acc = m_finny_table.update(pos, pov);
+                const Psq &acc = m_finny_table.update(pos, pov);
                 head->refresh_psq(acc, pov);
                 break;
             }
         }
     }
     assert(head->updated_psq(pov));
-    assert(head->psq_pov(pov) == PieceSquarePov(pos, pov));
+    assert(head->psq_pov(pov) == Psq(pos, pov));
 }
 
 } // namespace minke::nnue::accumulator

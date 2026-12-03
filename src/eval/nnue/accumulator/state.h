@@ -22,26 +22,26 @@
 
 #include "core/types.h"
 #include "eval/nnue/accumulator/observer.h"
-#include "eval/nnue/accumulator/piece_square_pov.h"
+#include "eval/nnue/accumulator/psq.h"
 
 namespace minke::nnue::accumulator {
 
 class alignas(64) State {
   public:
     State();
-    State(const PieceSquarePov& white_pov_acc, const PieceSquarePov& black_pov_acc);
+    State(const Psq& white_pov_acc, const Psq& black_pov_acc);
     ~State() = default;
 
-    void update_psq(const PieceSquarePov& prev_pov_acc, Color pov);
-    void refresh_psq(const PieceSquarePov& acc, Color pov);
+    void update_psq(const Psq& prev_pov_acc, Color pov);
+    void refresh_psq(const Psq& acc, Color pov);
     bool updated_psq(Color pov) const;
     bool needs_refresh_psq(Color pov) const;
-    const PieceSquarePov& psq_pov(Color pov) const;
+    const Psq& psq_pov(Color pov) const;
 
     Observer observer();
 
   private:
-    alignas(64) std::array<PieceSquarePov, 2> m_psq_accs;
+    alignas(64) std::array<Psq, 2> m_psq_accs;
     UpdateContext m_context;
 
     std::array<bool, 2> m_updated;
