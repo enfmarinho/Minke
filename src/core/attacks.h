@@ -51,37 +51,39 @@ alignas(64) extern Bitboard antidiagonal_mask_table[64];
 
 void init();
 
-inline int attack_index(Bitboard blockers, uint64_t magic, int shift) { return (blockers.raw() * magic) >> shift; }
+constexpr inline int attack_index(Bitboard blockers, uint64_t magic, int shift) {
+    return (blockers.raw() * magic) >> shift;
+}
 
-inline Bitboard inbetween_mask(Square sq1, Square sq2) { return inbetween_mask_table[sq1][sq2]; }
+constexpr inline Bitboard inbetween_mask(Square sq1, Square sq2) { return inbetween_mask_table[sq1][sq2]; }
 
-inline Bitboard passing_mask(Square sq1, Square sq2) { return passing_mask_table[sq1][sq2]; }
+constexpr inline Bitboard passing_mask(Square sq1, Square sq2) { return passing_mask_table[sq1][sq2]; }
 
-inline Bitboard diagonal_mask(Square sq) { return diagonal_mask_table[sq]; }
+constexpr inline Bitboard diagonal_mask(Square sq) { return diagonal_mask_table[sq]; }
 
-inline Bitboard antidiagonal_mask(Square sq) { return antidiagonal_mask_table[sq]; }
+constexpr inline Bitboard antidiagonal_mask(Square sq) { return antidiagonal_mask_table[sq]; }
 
-inline Bitboard pawn_attack(Color side, Square sq) { return pawn_attack_table[side][sq]; }
+constexpr inline Bitboard pawn_attack(Color side, Square sq) { return pawn_attack_table[side][sq]; }
 
-inline Bitboard knight_attack(Square sq) { return knight_attack_table[sq]; }
+constexpr inline Bitboard knight_attack(Square sq) { return knight_attack_table[sq]; }
 
-inline Bitboard bishop_attack(Square sq, const Bitboard& occupancy) {
+constexpr inline Bitboard bishop_attack(Square sq, const Bitboard& occupancy) {
     return bishop_attack_table[sq][attack_index(occupancy & bishop_mask_table[sq], bishop_magic_numbers[sq],
                                                 bishop_shifts[sq])];
 }
 
-inline Bitboard rook_attack(Square sq, const Bitboard& occupancy) {
+constexpr inline Bitboard rook_attack(Square sq, const Bitboard& occupancy) {
     return rook_attack_table[sq]
                             [attack_index(occupancy & rook_mask_table[sq], rook_magic_numbers[sq], rook_shifts[sq])];
 }
 
-inline Bitboard queen_attack(Square sq, const Bitboard& occupancy) {
+constexpr inline Bitboard queen_attack(Square sq, const Bitboard& occupancy) {
     return rook_attack(sq, occupancy) | bishop_attack(sq, occupancy);
 }
 
-inline Bitboard king_attack(Square sq) { return king_attack_table[sq]; }
+constexpr inline Bitboard king_attack(Square sq) { return king_attack_table[sq]; }
 
-inline Bitboard piece_attack(PieceType piece_type, Square sq, const Bitboard& occupancy = {}) {
+constexpr inline Bitboard piece_attack(PieceType piece_type, Square sq, const Bitboard& occupancy = {}) {
     assert(piece_type >= KNIGHT && piece_type <= KING);
 
     switch (piece_type) {
