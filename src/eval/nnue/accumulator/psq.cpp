@@ -33,7 +33,7 @@ Psq::Psq(const Position &pos, const Color pov) {
     for (int sqi = a1; sqi <= h8; ++sqi) {
         const Square sq = static_cast<Square>(sqi);
         Piece piece = pos.piece_at(sq);
-        if (piece != EMPTY) {
+        if (piece != PIECE_NONE) {
             self_add(feature_idx({piece, sq}, pos.king_sq(pov), pov));
         }
     }
