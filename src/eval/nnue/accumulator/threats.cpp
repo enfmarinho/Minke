@@ -18,12 +18,101 @@
 
 #include "eval/nnue/accumulator/threats.h"
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 
+#include "core/attacks.h"
+#include "core/bitboard.h"
 #include "core/types.h"
+#include "utils/utils.h"
 
 namespace minke::nnue::accumulator {
+namespace {
+
+constexpr std::array<std::array<int, PIECE_TYPE_COUNT>, PIECE_TYPE_COUNT> THREATS_TARGET_MAP = {{
+    // clang-format off
+    { 0,  1, -1,  2, -1, -1},
+    { 0,  1,  2,  3,  4, -1},
+    { 0,  1,  2,  3, -1, -1},
+    { 0,  1,  2,  3, -1, -1},
+    { 0,  1,  2,  3,  4, -1},
+    {-1, -1, -1, -1, -1, -1},
+    // clang-format on
+}};
+
+constexpr std::array PIECE_TARGET_COUNT = [] {
+    std::array<int32_t, PIECE_TYPE_COUNT> counts{};
+    for (int attacker = 0; attacker < PIECE_TYPE_COUNT; ++attacker) {
+        int count = 0;
+        for (int victim = 0; victim < PIECE_TYPE_COUNT; ++victim) {
+            if (THREATS_TARGET_MAP[attacker][victim] >= 0) {
+                ++count;
+            }
+
+            counts[attacker] = 2 * count;
+        }
+    }
+    return counts;
+}();
+
+constexpr std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ> gen_piece_target_indices(Piece p) {
+    std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ> idxs;
+
+    for (int from_idx = 0; from_idx <= h8; ++from_idx) {
+        const Square from = static_cast<Square>(from_idx);
+        const Bitboard pseudo_attacks = [&]() {
+            const PieceType pt = get_piece_type(p);
+            if (pt == PAWN) {
+                return attacks::pawn_attack(get_color(p), from);
+            } else {
+                return attacks::piece_attack(pt, from);
+            }
+        }();
+
+        for (int to_idx = 0; to_idx <= h8; ++to_idx) {
+            const Square to = static_cast<Square>(to_idx);
+            const Bitboard mask = pseudo_attacks & ((uint64_t(64) << to) - 1);
+            idxs[from_idx][to_idx] = mask.popcount();
+        }
+    }
+
+    return idxs;
+}
+
+std::array PIECE_TARGET_INDICES = [] {
+    std::array<std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ>, PIECE_COUNT> idxs;
+
+    idxs[WHITE_PAWN] = gen_piece_target_indices(WHITE_PAWN);
+    idxs[BLACK_PAWN] = gen_piece_target_indices(BLACK_PAWN);
+
+    for (int pi = KNIGHT; pi <= KING; ++pi) {
+        PieceType p = static_cast<PieceType>(pi);
+
+        Piece white_p = get_piece(p, WHITE);
+        idxs[white_p] = gen_piece_target_indices(white_p);
+
+        Piece black_p = get_piece(p, WHITE);
+        idxs[black_p] = gen_piece_target_indices(black_p);
+    }
+
+    return idxs;
+}();
+
+// constexpr auto [THREATS_OFFSETS, T] = [] {
+//
+// }();
+
+} // namespace
+
+size_t Threats::feature_idx(Piece attacker, Square from, Piece victim, Square to) {
+    return -1; // TODO
+}
+
+Threats::Threats() {
+    // don't initialize array
+}
 
 Threats::Threats(const Position &pos, Color c) {
     StaticVector<size_t, MAX_THREATS_FEATURES> adds;
@@ -48,6 +137,8 @@ Threats::Threats(const Position &pos, Color c) {
             }
         }
     }
+    reset();
+    add_n(*this, adds);
 }
 
 void Threats::add_n(const Threats &input, const StaticVector<size_t, MAX_THREATS_FEATURES> &add) {

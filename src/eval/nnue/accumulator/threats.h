@@ -21,7 +21,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <optional>
 
 #include "core/position.h"
 #include "core/types.h"
@@ -41,11 +40,9 @@ struct ThreatDelta {
 
 class alignas(64) Threats {
   public:
-    static inline std::optional<size_t> feature_idx(Piece attacker, Square from, Piece victim, Square to) {
-        return std::nullopt; // TODO
-    }
+    static size_t feature_idx(Piece attacker, Square from, Piece victim, Square to);
 
-    Threats() = default;
+    Threats();
     Threats(const Position &pos, Color c);
     ~Threats() = default;
 
