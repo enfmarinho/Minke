@@ -45,7 +45,7 @@ class alignas(64) State {
     bool threats_needs_refresh(Color pov) const;
     const Threats& threats_pov(Color pov) const;
 
-    Observer observer();
+    BoardObserver observer();
 
   private:
     alignas(64) std::array<Psq, 2> m_psq_accs;

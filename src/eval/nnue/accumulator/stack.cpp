@@ -41,7 +41,7 @@ void Stack::reset(const Position &pos) {
     assert(m_psq_stack.back().psq_pov(BLACK) == Psq(pos, BLACK));
 }
 
-Observer Stack::push() {
+BoardObserver Stack::push() {
     assert(!m_psq_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
     m_psq_stack.emplace_back();
     return m_psq_stack.back().observer();

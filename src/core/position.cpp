@@ -327,7 +327,7 @@ void Position::make_move(const Move move, BoardObserver observer) {
     calculate_aux_bbs();
 }
 
-template void Position::make_move<nnue::accumulator::Observer>(const Move, nnue::accumulator::Observer);
+template void Position::make_move<nnue::accumulator::BoardObserver>(const Move, nnue::accumulator::BoardObserver);
 template void Position::make_move<Position::NullBoardObserver>(const Move, Position::NullBoardObserver);
 
 template <typename BoardObserver>

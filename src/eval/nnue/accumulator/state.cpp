@@ -107,6 +107,6 @@ const Threats& State::threats_pov(Color pov) const {
     // TODO
 }
 
-Observer State::observer() { return Observer{m_context}; }
+BoardObserver State::observer() { return BoardObserver{m_context}; }
 
 } // namespace minke::nnue::accumulator

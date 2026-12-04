@@ -34,7 +34,7 @@ class Stack {
     void reset(const Position &pos);
 
     void pop();
-    Observer push();
+    BoardObserver push();
     const State &update_top(const Position &pos);
 
   private:

@@ -39,7 +39,7 @@ struct UpdateContext {
     std::array<Square, 2> king_sqs{};
 };
 
-struct Observer {
+struct BoardObserver {
     UpdateContext& m_context;
 
     inline void on_king_being_moved(Square from, Square to, Color c) {

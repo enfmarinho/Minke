@@ -70,7 +70,7 @@ struct ThreadData {
 };
 
 inline void make_move(ThreadData &td, Move move) {
-    nnue::accumulator::Observer observer = td.acc_stack.push();
+    nnue::accumulator::BoardObserver observer = td.acc_stack.push();
     td.position.make_move(move, observer);
 }
 
