@@ -32,6 +32,7 @@ struct PieceSquare {
 constexpr bool DUAL_ACTIVATION = true;
 
 constexpr int INPUT_LAYER_SIZE = 64 * 12;
+constexpr int THREAT_FEATURE_COUNT = 60144;
 constexpr int L1_SIZE = 1280;
 constexpr int L2_SIZE = 16;
 constexpr int ACTUAL_L2_SIZE = 16 * (DUAL_ACTIVATION + 1);
@@ -69,6 +70,7 @@ constexpr int32_t FT_SCALE_BITS = 7;
 constexpr int32_t QC_BITS = 6;
 
 struct alignas(64) Network {
+    int8_t ft_threat_weights[THREAT_FEATURE_COUNT * L1_SIZE];
     int16_t ft_weights[NUM_KING_BUCKETS * INPUT_LAYER_SIZE * L1_SIZE];
     int16_t ft_biases[L1_SIZE];
     int8_t l1_weights[OUTPUT_BUCKET_COUNT][L1_SIZE / 4][L2_SIZE][4];
