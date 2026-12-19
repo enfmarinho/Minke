@@ -39,8 +39,10 @@ class Stack {
 
   private:
     void update_pov(const Position &pos, Color pov);
+    void update_psq_pov(const Position &pos, Color pov);
+    void update_threats_pov(const Position &pos, Color pov);
 
-    std::vector<State> m_psq_stack;
+    std::vector<State> m_stack;
     FinnyTable m_finny_table;
 };
 

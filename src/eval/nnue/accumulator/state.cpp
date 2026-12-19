@@ -87,25 +87,21 @@ bool State::psq_needs_refresh(Color pov) const { return m_context.psq_needs_refr
 
 const Psq& State::psq_pov(Color pov) const { return m_psq_accs[pov]; }
 
-void State::update_threats(const Threats& prev_pov_acc, Color pov) {
-    // TODO
+void State::update_threats(const Threats& prev_pov_acc, Color pov, Square king_sq) {
+    if (m_threats_updated[pov]) {
+        return;
+    }
+    m_threats_accs[pov].add_n(prev_pov_acc, m_context.threats_added, pov, king_sq);
+    m_threats_accs[pov].sub_n(prev_pov_acc, m_context.threats_removed, pov, king_sq);
 }
 
-void State::refresh_threats(const Threats& acc, Color pov) {
-    // TODO
-}
+void State::refresh_threats(const Threats& acc, Color pov) { m_threats_accs[pov] = acc; }
 
-bool State::threats_updated(Color pov) const {
-    // TODO
-}
+bool State::threats_updated(Color pov) const { return m_threats_updated[pov]; }
 
-bool State::threats_needs_refresh(Color pov) const {
-    // TODO
-}
+bool State::threats_needs_refresh(Color pov) const { return m_context.threats_needs_refresh[pov]; }
 
-const Threats& State::threats_pov(Color pov) const {
-    // TODO
-}
+const Threats& State::threats_pov(Color pov) const { return m_threats_accs[pov]; }
 
 BoardObserver State::observer() { return BoardObserver{m_context}; }
 

@@ -32,8 +32,8 @@ void Stack::reset(const Position &pos) {
     const auto &white_perspective_acc = m_finny_table.update(pos, WHITE);
     const auto &black_perspective_acc = m_finny_table.update(pos, BLACK);
 
-    m_psq_stack.clear();
-    m_psq_stack.emplace_back(white_perspective_acc, black_perspective_acc);
+    m_stack.clear();
+    m_stack.emplace_back(white_perspective_acc, black_perspective_acc);
 
     assert(m_psq_stack.back().psq_updated(WHITE));
     assert(m_psq_stack.back().psq_updated(BLACK));
@@ -43,29 +43,35 @@ void Stack::reset(const Position &pos) {
 
 BoardObserver Stack::push() {
     assert(!m_psq_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
-    m_psq_stack.emplace_back();
-    return m_psq_stack.back().observer();
+    m_stack.emplace_back();
+    return m_stack.back().observer();
 }
 
-void Stack::pop() { m_psq_stack.pop_back(); }
+void Stack::pop() { m_stack.pop_back(); }
 
 const State &Stack::update_top(const Position &pos) {
     update_pov(pos, WHITE);
     update_pov(pos, BLACK);
-    return m_psq_stack.back();
+    return m_stack.back();
 }
 
-void Stack::update_pov(const Position &pos, const Color pov) {
-    auto head = m_psq_stack.rbegin();
+void Stack::update_pov(const Position &pos, Color pov) {
+    update_psq_pov(pos, pov);
+    update_threats_pov(pos, pov);
+}
 
-    if (head->psq_updated(pov))
+void Stack::update_psq_pov(const Position &pos, const Color pov) {
+    auto head = m_stack.rbegin();
+
+    if (head->psq_updated(pov)) {
         return;
+    }
 
     if (head->psq_needs_refresh(pov)) {
         const Psq &acc = m_finny_table.update(pos, pov);
         head->refresh_psq(acc, pov);
     } else {
-        for (auto iter = m_psq_stack.rbegin() + 1; iter != m_psq_stack.rend(); ++iter) {
+        for (auto iter = m_stack.rbegin() + 1; iter != m_stack.rend(); ++iter) {
             if (iter->psq_updated(pov)) {
                 while (iter != head) {
                     (iter - 1)->update_psq(iter->psq_pov(pov), pov);
@@ -82,6 +88,14 @@ void Stack::update_pov(const Position &pos, const Color pov) {
     }
     assert(head->psq_updated(pov));
     assert(head->psq_pov(pov) == Psq(pos, pov));
+}
+
+void Stack::update_threats_pov(const Position &pos, Color pov) {
+    auto head = m_stack.rbegin();
+    if (head->threats_updated(pov)) {
+        return;
+    }
+    head->refresh_threats(Threats(pos, pov), pov);
 }
 
 } // namespace minke::nnue::accumulator
