@@ -38,9 +38,6 @@ alignas(64) int rook_shifts[64];
 alignas(64) uint64_t bishop_magic_numbers[64];
 alignas(64) uint64_t rook_magic_numbers[64];
 
-alignas(64) Bitboard pawn_attack_table[2][64];
-alignas(64) Bitboard knight_attack_table[64];
-alignas(64) Bitboard king_attack_table[64];
 alignas(64) Bitboard bishop_attack_table[64][512];
 alignas(64) Bitboard rook_attack_table[64][4096];
 
@@ -78,86 +75,6 @@ Bitboard generate_rook_mask(Square sq) {
     ray_mask(mask, sq, [](Bitboard b) { return b.shift_east(); }, Bitboard::FILE_H);
 
     return mask;
-}
-
-Bitboard generate_pawn_attacks(Square sq, Color color) {
-    Bitboard attacks;
-    Bitboard board(sq);
-
-    if (color == WHITE) {
-        attacks |= board.shift_north_west();
-        attacks |= board.shift_north_east();
-    } else {
-        assert(color == BLACK);
-        attacks |= board.shift_south_west();
-        attacks |= board.shift_south_east();
-    }
-
-    return attacks;
-}
-
-Bitboard generate_knight_attacks(Square sq) {
-    Bitboard attacks;
-    Bitboard board(sq);
-
-    attacks |= board.shift_double_north_west();
-    attacks |= board.shift_double_north_east();
-    attacks |= board.shift_double_south_west();
-    attacks |= board.shift_double_south_east();
-    attacks |= board.shift_double_west_south();
-    attacks |= board.shift_double_west_north();
-    attacks |= board.shift_double_east_south();
-    attacks |= board.shift_double_east_north();
-
-    return attacks;
-}
-
-void ray_attack_mask(Bitboard& attack_mask, Square sq, const Bitboard& blockers, auto shift_fn) {
-    for (Bitboard b = shift_fn(Bitboard(sq)); b; b = shift_fn(b)) {
-        attack_mask |= b;
-        if (b & blockers)
-            break;
-    }
-}
-
-Bitboard generate_bishop_attacks(Square sq, const Bitboard& blockers) {
-    Bitboard attack_mask;
-    Bitboard board(sq);
-
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_north_west(); });
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_north_east(); });
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_south_west(); });
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_south_east(); });
-
-    return attack_mask;
-}
-
-Bitboard generate_rook_attacks(Square sq, const Bitboard& blockers) {
-    Bitboard attack_mask;
-    Bitboard board(sq);
-
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_north(); });
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_south(); });
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_west(); });
-    ray_attack_mask(attack_mask, sq, blockers, [](Bitboard b) { return b.shift_east(); });
-
-    return attack_mask;
-}
-
-Bitboard generate_king_attacks(Square sq) {
-    Bitboard attacks;
-    Bitboard board(sq);
-
-    attacks |= board.shift_north();
-    attacks |= board.shift_south();
-    attacks |= board.shift_west();
-    attacks |= board.shift_east();
-    attacks |= board.shift_north_west();
-    attacks |= board.shift_north_east();
-    attacks |= board.shift_south_west();
-    attacks |= board.shift_south_east();
-
-    return attacks;
 }
 
 void init_inbetween_masks() {
@@ -289,16 +206,6 @@ void init_magic_attack_tables() {
     // This initializes all attacks, masks, magics and shifts for Bishop and Rook as a side effect
     init_magic_table(BISHOP);
     init_magic_table(ROOK);
-
-    // Initialize non-slider attack tables
-    for (int sqi = a1; sqi <= h8; ++sqi) {
-        Square sq = static_cast<Square>(sqi);
-
-        pawn_attack_table[WHITE][sq] = generate_pawn_attacks(sq, WHITE);
-        pawn_attack_table[BLACK][sq] = generate_pawn_attacks(sq, BLACK);
-        knight_attack_table[sq] = generate_knight_attacks(sq);
-        king_attack_table[sq] = generate_king_attacks(sq);
-    }
 }
 
 } // namespace
