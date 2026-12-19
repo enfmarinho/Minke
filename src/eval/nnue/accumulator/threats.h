@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "core/bitboard.h"
 #include "core/position.h"
 #include "core/types.h"
 #include "eval/nnue/arch.h"
@@ -30,6 +31,7 @@
 namespace minke::nnue::accumulator {
 
 constexpr size_t MAX_THREATS_FEATURES = 128;
+constexpr int THREAT_INDEX_NONE = -1;
 
 struct ThreatDelta {
     Piece attacker;
@@ -40,7 +42,8 @@ struct ThreatDelta {
 
 class alignas(64) Threats {
   public:
-    static size_t feature_idx(Piece attacker, Square from, Piece victim, Square to);
+    static size_t feature_idx(ThreatDelta delta, Color pov, Square king_sq);
+    static bool is_active(ThreatDelta delta, Bitboard occ, Color pov, Square king_sq);
 
     Threats();
     Threats(const Position &pos, Color c);
@@ -48,8 +51,10 @@ class alignas(64) Threats {
 
     inline void reset() { std::memset(&m_neurons, 0, sizeof(m_neurons)); }
 
-    void add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &add);
-    void sub_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &sub);
+    void add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &add, Color pov,
+               Square king_sq);
+    void sub_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &sub, Color pov,
+               Square king_sq);
 
     friend bool operator==(const Threats &lhs, const Threats &rhs);
 
