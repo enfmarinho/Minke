@@ -101,6 +101,10 @@ std::unique_ptr<Network> transpose(const RawNetwork& raw_net) {
     std::unique_ptr<Network> net = std::make_unique_for_overwrite<Network>();
     const uint8_t* base_ptr = reinterpret_cast<const uint8_t*>(raw_net->data());
 
+    // Copy threat FT weights
+    std::memcpy(net->ft_threat_weights, base_ptr + offsetof(Network, ft_threat_weights),
+                sizeof(net->ft_threat_weights));
+
     // Copy FT weights
     std::memcpy(net->ft_weights, base_ptr + offsetof(Network, ft_weights), sizeof(net->ft_weights));
 
@@ -167,6 +171,15 @@ void repermute_for_sparsity(std::unique_ptr<Network>& net) {
     const auto perm_full = build_permutation();
 
     std::array<int16_t, L1_SIZE> tmp{};
+    std::array<int8_t, L1_SIZE> threat_tmp{};
+
+    // threat ft weights
+    for (size_t f = 0; f < THREAT_FEATURE_COUNT; ++f) {
+        int8_t* row = net->ft_threat_weights + f * L1_SIZE;
+        for (size_t new_idx = 0; new_idx < L1_SIZE; ++new_idx)
+            threat_tmp[new_idx] = row[perm_full[new_idx]];
+        std::memcpy(row, threat_tmp.data(), sizeof(threat_tmp));
+    }
 
     // ft weights
     for (size_t f = 0; f < NUM_KING_BUCKETS * INPUT_LAYER_SIZE; ++f) {
@@ -209,6 +222,23 @@ void permute_network_ft_params(std::unique_ptr<Network>& net) {
             std::array<int16_t, 8> data;
         };
         std::array<Chunk128, PACKUS_LANE_COUNT> temp;
+
+        // Threat weights are int8, so each 8-neuron packus chunk is 8 bytes rather than 16.
+        struct alignas(8) ThreatChunk {
+            std::array<int8_t, 8> data;
+        };
+        std::array<ThreatChunk, PACKUS_LANE_COUNT> threat_temp;
+
+        // Permute threat FT weights
+        ThreatChunk* threat_weights_chunk = reinterpret_cast<ThreatChunk*>(net->ft_threat_weights);
+        const std::size_t total_threat_weight_chunks = sizeof(net->ft_threat_weights) / sizeof(ThreatChunk);
+
+        for (std::size_t i = 0; i < total_threat_weight_chunks; i += PACKUS_LANE_COUNT) {
+            for (std::size_t j = 0; j < PACKUS_LANE_COUNT; ++j)
+                threat_temp[j] = threat_weights_chunk[i + j];
+            for (std::size_t j = 0; j < PACKUS_LANE_COUNT; ++j)
+                threat_weights_chunk[i + j] = threat_temp[PACKUS_LANE_ORDER[j]];
+        }
 
         // Permute FT weights
         Chunk128* weights_chunk = reinterpret_cast<Chunk128*>(net->ft_weights);
