@@ -35,14 +35,14 @@ void Stack::reset(const Position &pos) {
     m_stack.clear();
     m_stack.emplace_back(white_perspective_acc, black_perspective_acc);
 
-    assert(m_psq_stack.back().psq_updated(WHITE));
-    assert(m_psq_stack.back().psq_updated(BLACK));
-    assert(m_psq_stack.back().psq_pov(WHITE) == Psq(pos, WHITE));
-    assert(m_psq_stack.back().psq_pov(BLACK) == Psq(pos, BLACK));
+    assert(m_stack.back().psq_updated(WHITE));
+    assert(m_stack.back().psq_updated(BLACK));
+    assert(m_stack.back().psq_pov(WHITE) == Psq(pos, WHITE));
+    assert(m_stack.back().psq_pov(BLACK) == Psq(pos, BLACK));
 }
 
 BoardObserver Stack::push() {
-    assert(!m_psq_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
+    assert(!m_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
     m_stack.emplace_back();
     return m_stack.back().observer();
 }
