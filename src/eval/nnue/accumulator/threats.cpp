@@ -141,12 +141,14 @@ Threats::Threats(const Position &pos, Color c) {
     add_n(*this, adds);
 }
 
-void Threats::add_n(const Threats &input, const StaticVector<size_t, MAX_THREATS_FEATURES> &add) {
+void Threats::add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds) {
     // TODO
 }
 
-void Threats::sub_n(const Threats &input, const StaticVector<size_t, MAX_THREATS_FEATURES> &sub) {
-    // TODO
+void Threats::sub_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs) {
+    for (const ThreatDelta &sub : subs) {
+        size_t sub_idx = feature_idx(Piece attacker, Square from, Piece victim, Square to)
+    }
 }
 
 bool operator==(const Threats &lhs, const Threats &rhs) { return lhs.m_neurons == rhs.m_neurons; }

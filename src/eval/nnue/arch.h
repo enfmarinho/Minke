@@ -70,7 +70,7 @@ constexpr int32_t FT_SCALE_BITS = 7;
 constexpr int32_t QC_BITS = 6;
 
 struct alignas(64) Network {
-    int8_t ft_threat_weights[THREAT_FEATURE_COUNT * L1_SIZE];
+    // int8_t ft_threat_weights[THREAT_FEATURE_COUNT * L1_SIZE];
     int16_t ft_weights[NUM_KING_BUCKETS * INPUT_LAYER_SIZE * L1_SIZE];
     int16_t ft_biases[L1_SIZE];
     int8_t l1_weights[OUTPUT_BUCKET_COUNT][L1_SIZE / 4][L2_SIZE][4];

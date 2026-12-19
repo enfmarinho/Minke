@@ -48,8 +48,8 @@ class alignas(64) Threats {
 
     inline void reset() { std::memset(&m_neurons, 0, sizeof(m_neurons)); }
 
-    void add_n(const Threats &input, const StaticVector<size_t, MAX_THREATS_FEATURES> &add);
-    void sub_n(const Threats &input, const StaticVector<size_t, MAX_THREATS_FEATURES> &sub);
+    void add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &add);
+    void sub_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &sub);
 
     friend bool operator==(const Threats &lhs, const Threats &rhs);
 
