@@ -33,9 +33,9 @@ constexpr bool DUAL_ACTIVATION = true;
 
 constexpr int INPUT_LAYER_SIZE = 64 * 12;
 constexpr int THREAT_FEATURE_COUNT = 60144;
-constexpr int L1_SIZE = 1280;
-constexpr int L2_SIZE = 16;
-constexpr int ACTUAL_L2_SIZE = 16 * (DUAL_ACTIVATION + 1);
+constexpr int L1_SIZE = 512;
+constexpr int L2_SIZE = 32;
+constexpr int ACTUAL_L2_SIZE = L2_SIZE * (DUAL_ACTIVATION + 1);
 constexpr int L3_SIZE = 32;
 
 constexpr int PAIR_COUNT = L1_SIZE / 2;
