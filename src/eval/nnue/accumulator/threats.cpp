@@ -298,6 +298,7 @@ Threats::Threats(const Position &pos, Color c) {
 
 void Threats::add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds, Color pov,
                     Square king_sq) {
+    m_neurons = input.m_neurons;
     for (const ThreatDelta &add : adds) {
         const size_t add_idx = feature_idx(add, pov, king_sq);
         for (int i = 0; i < L1_SIZE; ++i) {
@@ -308,6 +309,7 @@ void Threats::add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_TH
 
 void Threats::sub_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov,
                     Square king_sq) {
+    m_neurons = input.m_neurons;
     for (const ThreatDelta &sub : subs) {
         const size_t sub_idx = feature_idx(sub, pov, king_sq);
         for (int i = 0; i < L1_SIZE; ++i) {

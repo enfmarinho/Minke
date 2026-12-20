@@ -93,6 +93,8 @@ void State::update_threats(const Threats& prev_pov_acc, Color pov, Square king_s
     }
     m_threats_accs[pov].add_n(prev_pov_acc, m_context.threats_added, pov, king_sq);
     m_threats_accs[pov].sub_n(prev_pov_acc, m_context.threats_removed, pov, king_sq);
+
+    m_threats_updated[pov] = true;
 }
 
 void State::refresh_threats(const Threats& acc, Color pov) { m_threats_accs[pov] = acc; }
