@@ -546,11 +546,14 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             }
 
             const int see_margin = [&]() {
+                int margin = 0;
                 if (move.is_quiet()) {
-                    return see_quiet_pruning_factor() * lmr_depth -
-                           td.search_history.quiet_score(td, move, ply) / quiet_see_pruning_divisor();
+                    margin = see_quiet_pruning_factor() * lmr_depth;
+                } else {
+                    margin = see_noisy_pruning_factor() * lmr_depth * lmr_depth -
+                             td.search_history.noisy_score(td.position, move) / noisy_see_pruning_divisor();
                 }
-                return see_noisy_pruning_factor() * lmr_depth * lmr_depth;
+                return std::min(margin, 0);
             }();
             if ((move.is_quiet()                                                    //
                  || (!skip_quiets && move_picker.picker_stage() == PICK_BAD_NOISY)) //
