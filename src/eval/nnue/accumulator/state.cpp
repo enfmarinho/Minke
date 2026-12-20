@@ -18,8 +18,6 @@
 
 #include "eval/nnue/accumulator/state.h"
 
-#include <cstddef>
-
 #include "core/types.h"
 
 namespace minke::nnue::accumulator {
@@ -91,9 +89,11 @@ void State::update_threats(const Threats& prev_pov_acc, Color pov) {
     if (m_threats_updated[pov]) {
         return;
     }
+
     const Square king_sq = m_context.king_sqs[pov];
-    m_threats_accs[pov].add_n(prev_pov_acc, m_context.threats_added, pov, king_sq);
-    m_threats_accs[pov].sub_n(prev_pov_acc, m_context.threats_removed, pov, king_sq);
+    m_threats_accs[pov].init(prev_pov_acc);
+    m_threats_accs[pov].add_n(m_context.threats_added, pov, king_sq);
+    m_threats_accs[pov].sub_n(m_context.threats_removed, pov, king_sq);
 
     m_threats_updated[pov] = true;
 }

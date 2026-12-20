@@ -19,7 +19,6 @@
 #include "eval/nnue/accumulator/threats.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 
 #include "core/attacks.h"
@@ -293,12 +292,12 @@ Threats::Threats(const Position &pos, Color c) {
     }
 
     reset();
-    add_n(*this, adds, c, pos.king_sq(c));
+    add_n(adds, c, pos.king_sq(c));
 }
 
-void Threats::add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds, Color pov,
-                    Square king_sq) {
-    m_neurons = input.m_neurons;
+void Threats::init(const Threats &input) { m_neurons = input.m_neurons; }
+
+void Threats::add_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds, Color pov, Square king_sq) {
     for (const ThreatDelta &add : adds) {
         const size_t add_idx = feature_idx(add, pov, king_sq);
         for (int i = 0; i < L1_SIZE; ++i) {
@@ -307,9 +306,7 @@ void Threats::add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_TH
     }
 }
 
-void Threats::sub_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov,
-                    Square king_sq) {
-    m_neurons = input.m_neurons;
+void Threats::sub_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq) {
     for (const ThreatDelta &sub : subs) {
         const size_t sub_idx = feature_idx(sub, pov, king_sq);
         for (int i = 0; i < L1_SIZE; ++i) {
