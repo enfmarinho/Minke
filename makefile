@@ -132,7 +132,7 @@ endif
 .PHONY: all evalfile native avx2 bmi2 avx512 apple-silicon build clean
 all: $(DEFAULT_TARGET)
 
-PREPROCESS_DEFINES := $(filter -DUSE_%,$(ARCH_FLAGS))
+PREPROCESS_DEFINES = $(filter -DUSE_%,$(ARCH_FLAGS))
 
 evalfile_processed: evalfile
 	@echo "Compiling nnue pre-processor program"
