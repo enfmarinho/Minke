@@ -57,7 +57,11 @@ endif
 ifeq ($(CXX), clang++)
 	PGO_GEN_FLAGS := -fprofile-instr-generate
 	PGO_USE_FLAGS := -fprofile-instr-use=$(PGO_DIR)/default.profdata
-	PGO_MERGE_CMD := llvm-profdata merge -output=$(PGO_DIR)/default.profdata $(PGO_DIR)/instrumented.profraw
+	ifeq ($(UNAME_S), Darwin)
+		PGO_MERGE_CMD := xcrun llvm-profdata merge -output=$(PGO_DIR)/default.profdata $(PGO_DIR)/instrumented.profraw
+	else
+		PGO_MERGE_CMD := llvm-profdata merge -output=$(PGO_DIR)/default.profdata $(PGO_DIR)/instrumented.profraw
+	endif
 else
 	PGO_GEN_FLAGS := -fprofile-generate -fprofile-update=atomic
 	PGO_USE_FLAGS := -fprofile-use -fprofile-correction
