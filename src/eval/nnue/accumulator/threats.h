@@ -51,6 +51,8 @@ class alignas(64) Threats {
 
     inline void reset() { std::memset(&m_neurons, 0, sizeof(m_neurons)); }
 
+    std::span<const int16_t, L1_SIZE> neurons() const { return m_neurons; }
+
     void add_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &add, Color pov,
                Square king_sq);
     void sub_n(const Threats &input, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &sub, Color pov,
