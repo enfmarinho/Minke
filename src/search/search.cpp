@@ -547,8 +547,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
             const int see_margin = move.is_quiet() ? see_quiet_pruning_factor() * lmr_depth
                                                    : see_noisy_pruning_factor() * lmr_depth * lmr_depth;
-            if (!skip_quiets &&                                                   //
-                (move.is_quiet() || move_picker.picker_stage() == PICK_BAD_NOISY) //
+            if ((move.is_quiet()                                                    //
+                 || (!skip_quiets && move_picker.picker_stage() == PICK_BAD_NOISY)) //
                 && !SEE(position, move, see_margin)) {
                 continue;
             }
