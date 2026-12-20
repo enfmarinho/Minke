@@ -97,7 +97,14 @@ void State::update_threats(const Threats& prev_pov_acc, Color pov, Square king_s
     m_threats_updated[pov] = true;
 }
 
-void State::refresh_threats(const Threats& acc, Color pov) { m_threats_accs[pov] = acc; }
+void State::refresh_threats(const Threats& acc, Color pov) {
+    if (m_threats_updated[pov]) {
+        return;
+    }
+
+    m_threats_accs[pov] = acc;
+    m_threats_updated[pov] = true;
+}
 
 bool State::threats_updated(Color pov) const { return m_threats_updated[pov]; }
 

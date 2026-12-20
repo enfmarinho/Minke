@@ -45,6 +45,7 @@ struct BoardObserver {
     inline void on_king_being_moved(Square from, Square to, Color c) {
         m_context.psq_needs_refresh[c] |= should_flip(from) != should_flip(to);
         m_context.psq_needs_refresh[c] |= king_bucket_idx(from, c) != king_bucket_idx(to, c);
+        m_context.threats_needs_refresh[c] = should_flip(from) != should_flip(to);
     }
 
     inline void on_piece_add(Piece piece, Square sq) { m_context.add.push({piece, sq}); }
