@@ -137,6 +137,7 @@ TUNABLE_PARAM(nmp_depth_factor, 22, 10, 40, 1.5, 0.002)
 TUNABLE_PARAM(nmp_beta_base_margin, 201, 100, 300, 10, 0.002)
 TUNABLE_PARAM(nmp_beta_improving_margin, 53, 0, 100, 5, 0.002)
 TUNABLE_PARAM(nmp_beta_depth_factor, 1339, 500, 2000, 75, 0.002)
+TUNABLE_PARAM(nmp_near_miss_reduction_margin, 80, 0, 200, 10, 0.002)
 FIXED_PARAM(nmp_min_depth, 2, 2, 8, 0.5, 0.002)
 
 // Hindsight
