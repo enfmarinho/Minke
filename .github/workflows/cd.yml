@@ -1,27 +1,26 @@
 name: CD
 
 on:
-  push:
-    tags:
-      - "v*"
+  release:
+    types: [published]
+
+permissions:
+  contents: write
 
 jobs:
   publish:
     name: Release (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
-
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            build_cmds: "make avx2 && make bmi2 && make avx512"
+            targets: "avx2 bmi2 avx512"
           - os: windows-latest
-            build_cmds: "make avx2 && make bmi2 && make avx512"
+            targets: "avx2 bmi2 avx512"
           - os: macos-latest
-            build_cmds: "make apple-silicon"
+            targets: "apple-silicon"
 
     steps:
       - name: Checkout repository
@@ -31,7 +30,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y lld make gcc
+          sudo apt-get install -y curl lld make gcc
 
       - name: Setup MSYS2 (Windows)
         if: runner.os == 'Windows'
@@ -43,30 +42,68 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-make
             mingw-w64-x86_64-lld
+            git
             curl
 
-      - name: Build and verify binaries (Windows)
-        if: runner.os == 'Windows'
-        shell: msys2 {0}
+      - name: Build and check bench
+        shell: ${{ runner.os == 'Windows' && 'msys2 {0}' || 'bash' }}
         run: |
-          set -e
-          ${{ matrix.build_cmds }}
-          ls minke-v*
+          set -euo pipefail
 
-      - name: Build and verify binaries (Linux/macOS)
-        if: runner.os != 'Windows'
+          for arch in ${{ matrix.targets }}; do
+            if ! make PGO=on "$arch"; then
+              echo "PGO build failed for $arch, falling back to a normal build"
+              make "$arch"
+            fi
+          done
+
+          target=$(git log -1 --pretty=%B | grep -oE 'Bench:[[:space:]]*[0-9]+' | grep -oE '[0-9]+' | head -n1)
+          if [ -z "$target" ]; then
+            echo "Could not extract Bench target from commit message"
+            exit 1
+          fi
+          echo "Target bench: $target"
+
+          shopt -s nullglob
+          bins=(minke-v*)
+          expected=$(wc -w <<< "${{ matrix.targets }}")
+          if [ "${#bins[@]}" -ne "$expected" ]; then
+            echo "Expected $expected binaries, found ${#bins[@]}: ${bins[*]:-none}"
+            exit 1
+          fi
+
+          verified=0
+          for bin in "${bins[@]}"; do
+            set +e
+            out=$(./"$bin" bench | tr -d '\r')
+            status=$?
+            set -e
+            if [ "$status" -eq 132 ] || [ "$status" -eq 3221225501 ]; then
+              echo "Skipping bench for $bin: this runner cannot execute it"
+              continue
+            fi
+            if [ "$status" -ne 0 ]; then
+              echo "$bin: bench failed with status $status"
+              echo "$out"
+              exit 1
+            fi
+            nodes=$(grep -oE '^[0-9]+ nodes' <<< "$out" | grep -oE '^[0-9]+' | head -n1 || true)
+            if [ "$nodes" != "$target" ]; then
+              echo "$bin: bench '${nodes:-missing}' != target $target"
+              echo "$out"
+              exit 1
+            fi
+            echo "OK  $bin: $nodes"
+            verified=$((verified + 1))
+          done
+
+          if [ "$verified" -eq 0 ]; then
+            echo "No binary was bench-checked"
+            exit 1
+          fi
+
+      - name: Upload binaries to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
-        run: |
-          set -e
-          ${{ matrix.build_cmds }}
-          ls minke-v*
-
-      - name: Upload binaries to draft release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          tag: ${{ github.ref_name }}
-          file: minke-v*
-          file_glob: true
-          overwrite: true
-          draft: true
+        run: gh release upload "${{ github.event.release.tag_name }}" minke-v* --clobber
