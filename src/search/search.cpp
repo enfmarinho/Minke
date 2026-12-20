@@ -664,7 +664,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
                 }
 
                 if (score >= beta) { // Failed high
-                    td.search_history.update(td, best_move, depth, ply, quiets_tried, tacticals_tried);
+                    const bool hist_bonus = (score >= beta + fail_high_history_bonus_margin());
+                    td.search_history.update(td, best_move, depth + hist_bonus, ply, quiets_tried, tacticals_tried);
                     bound = LOWER;
                     break;
                 }
