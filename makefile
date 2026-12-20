@@ -37,9 +37,9 @@ ifeq ($(OS), Windows_NT)
 	CXX ?= g++
 	CXXFLAGS += -static
 	SUFFIX := .exe
-	MKDIR := cmd /C mkdir
-	RMDIR := cmd /C rmdir /S /Q
-	RM := del
+	MKDIR := mkdir -p
+	RMDIR := rm -rf
+	RM := rm -f
 else
 	UNAME_S := $(shell uname -s)
 	SUFFIX :=
