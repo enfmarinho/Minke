@@ -545,8 +545,13 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
                 continue;
             }
 
-            const int see_margin = move.is_quiet() ? see_quiet_pruning_factor() * lmr_depth
-                                                   : see_noisy_pruning_factor() * lmr_depth * lmr_depth;
+            const int see_margin = [&]() {
+                if (move.is_quiet()) {
+                    return see_quiet_pruning_factor() * lmr_depth -
+                           td.search_history.quiet_score(td, move, ply) / quiet_see_pruning_divisor();
+                }
+                return see_noisy_pruning_factor() * lmr_depth * lmr_depth;
+            }();
             if ((move.is_quiet()                                                    //
                  || (!skip_quiets && move_picker.picker_stage() == PICK_BAD_NOISY)) //
                 && !SEE(position, move, see_margin)) {

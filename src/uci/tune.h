@@ -179,6 +179,7 @@ TUNABLE_PARAM(quiet_hist_pruning_base, -474, -1200, 200, 70, 0.002)
 
 // SEE pruning
 TUNABLE_PARAM(see_quiet_pruning_factor, -100, -200, 0, 10, 0.002)
+TUNABLE_PARAM(quiet_see_pruning_divisor, 60, 0, 100, 5, 0.002)
 TUNABLE_PARAM(see_noisy_pruning_factor, -19, -100, 50, 7.5, 0.002)
 
 // Singular Extension
