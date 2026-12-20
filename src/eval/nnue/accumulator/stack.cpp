@@ -35,6 +35,9 @@ void Stack::reset(const Position &pos) {
     m_stack.clear();
     m_stack.emplace_back(white_perspective_acc, black_perspective_acc);
 
+    m_stack.back().refresh_threats(Threats(pos, WHITE), WHITE);
+    m_stack.back().refresh_threats(Threats(pos, BLACK), BLACK);
+
     assert(m_stack.back().psq_updated(WHITE));
     assert(m_stack.back().psq_updated(BLACK));
     assert(m_stack.back().psq_pov(WHITE) == Psq(pos, WHITE));
