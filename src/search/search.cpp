@@ -442,8 +442,11 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
         const ScoreType null_score = -negamax(td, -beta, -beta + 1, depth - reduction, ply + 1, !cutnode);
         unmake_null_move(td);
 
-        if (null_score >= beta)
+        if (null_score >= beta) {
             return null_score;
+        } else if (depth >= 2 && null_score >= beta - nmp_near_miss_reduction_margin()) {
+            depth--;
+        }
     }
 
     // Prob Cut
