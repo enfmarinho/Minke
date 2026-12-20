@@ -95,7 +95,31 @@ void Stack::update_threats_pov(const Position &pos, Color pov) {
     if (head->threats_updated(pov)) {
         return;
     }
+
+    ///// ===== TODO for first test
     head->refresh_threats(Threats(pos, pov), pov);
+    return;
+    ///// ===== TODO for first test
+
+    if (head->threats_needs_refresh(pov)) {
+        head->refresh_threats(Threats(pos, pov), pov);
+    } else {
+        for (auto iter = m_stack.rbegin() + 1; iter != m_stack.rend(); ++iter) {
+            if (iter->threats_updated(pov)) {
+                while (iter != head) {
+                    (iter - 1)->update_threats(iter->threats_pov(pov), pov);
+                    --iter;
+                }
+                break;
+            }
+            if (iter->threats_needs_refresh(pov)) {
+                head->refresh_threats(Threats(pos, pov), pov);
+                break;
+            }
+        }
+    }
+    assert(head->threats_updated(pov));
+    assert(head->threats_pov(pov) == Threats(pos, pov));
 }
 
 } // namespace minke::nnue::accumulator
