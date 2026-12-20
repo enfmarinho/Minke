@@ -39,7 +39,7 @@ class alignas(64) State {
     bool psq_needs_refresh(Color pov) const;
     const Psq& psq_pov(Color pov) const;
 
-    void update_threats(const Threats& prev_pov_acc, Color pov, Square king_sq);
+    void update_threats(const Threats& prev_pov_acc, Color pov);
     void refresh_threats(const Threats& acc, Color pov);
     bool threats_updated(Color pov) const;
     bool threats_needs_refresh(Color pov) const;

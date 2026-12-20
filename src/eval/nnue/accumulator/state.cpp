@@ -87,10 +87,11 @@ bool State::psq_needs_refresh(Color pov) const { return m_context.psq_needs_refr
 
 const Psq& State::psq_pov(Color pov) const { return m_psq_accs[pov]; }
 
-void State::update_threats(const Threats& prev_pov_acc, Color pov, Square king_sq) {
+void State::update_threats(const Threats& prev_pov_acc, Color pov) {
     if (m_threats_updated[pov]) {
         return;
     }
+    const Square king_sq = m_context.king_sqs[pov];
     m_threats_accs[pov].add_n(prev_pov_acc, m_context.threats_added, pov, king_sq);
     m_threats_accs[pov].sub_n(prev_pov_acc, m_context.threats_removed, pov, king_sq);
 
