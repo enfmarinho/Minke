@@ -510,9 +510,11 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             const CounterType lmr_depth = lmr_scaled_depth / 1024;
 
             // Late Move Pruning
-            if (!pv_node && //
+            if (!pv_node &&        //
+                move.is_quiet() && //
                 moves_searched > LMP_TABLE[improving][std::min(depth, LMP_DEPTH - 1)]) {
                 skip_quiets = true;
+                continue;
             }
 
             // Quiet Futility pruning
@@ -532,7 +534,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             // Quiet History Pruning
             if (lmr_scaled_depth <= history_pruning_max_depth_scaled() //
                 && move.is_quiet()                                     //
-                && td.search_history.quiet_score(td, move, ply) <
+                && td.search_history.quiet_score(td, move, ply) +
+                           mp_killer1_bonus() * td.search_history.is_killer(move, ply) <
                        quiet_hist_pruning_factor() * depth + quiet_hist_pruning_base() //
             ) {
                 skip_quiets = true;
