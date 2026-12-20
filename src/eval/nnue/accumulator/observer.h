@@ -48,21 +48,21 @@ struct BoardObserver {
         m_context.threats_needs_refresh[c] = should_flip(from) != should_flip(to);
     }
 
-    inline void on_piece_add(Piece piece, Square sq) { m_context.add.push({piece, sq}); }
+    inline void on_piece_add(const Position& pos, Piece piece, Square sq) { m_context.add.push({piece, sq}); }
 
-    inline void on_piece_remove(Piece piece, Square sq) { m_context.sub.push({piece, sq}); }
+    inline void on_piece_remove(const Position& pos, Piece piece, Square sq) { m_context.sub.push({piece, sq}); }
 
-    inline void on_piece_move(Piece piece, Square from, Square to) {
+    inline void on_piece_move(const Position& pos, Piece piece, Square from, Square to) {
         m_context.add.push({piece, to});
         m_context.sub.push({piece, from});
     }
 
-    inline void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {
+    inline void on_piece_mutate(const Position& pos, Piece old_piece, Piece new_piece, Square sq) {
         m_context.add.push({new_piece, sq});
         m_context.sub.push({old_piece, sq});
     }
 
-    inline void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to) {
+    inline void on_piece_promotion(const Position& pos, Piece old_piece, Piece new_piece, Square from, Square to) {
         m_context.add.push({new_piece, to});
         m_context.sub.push({old_piece, from});
     }

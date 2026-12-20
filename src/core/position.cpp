@@ -22,7 +22,6 @@
 #include <cassert>
 #include <cctype>
 #include <cstdint>
-#include <cstring>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -341,7 +340,7 @@ void Position::make_regular(const Move move, BoardObserver observer) {
     }
 
     move_piece(piece, from, to);
-    observer.on_piece_move(piece, from, to);
+    observer.on_piece_move(*this, piece, from, to);
 
     if (get_piece_type(piece, m_stm) == PAWN) {
         m_curr_state.fifty_move_ply = 0;
@@ -373,11 +372,11 @@ void Position::make_capture(const Move move, BoardObserver observer) {
     }
 
     remove_piece(piece, from);
-    observer.on_piece_remove(piece, from);
+    observer.on_piece_remove(*this, piece, from);
 
     remove_piece(m_curr_state.captured, to);
     add_piece(final_piece, to);
-    observer.on_piece_mutate(m_curr_state.captured, final_piece, to);
+    observer.on_piece_mutate(*this, m_curr_state.captured, final_piece, to);
 }
 
 template <typename BoardObserver>
@@ -393,14 +392,14 @@ void Position::make_castle(const Move move, BoardObserver observer) {
     observer.on_king_being_moved(king_from, king_to, stm());
 
     remove_piece(king, king_from);
-    observer.on_piece_remove(king, king_from);
+    observer.on_piece_remove(*this, king, king_from);
     remove_piece(rook, rook_from);
-    observer.on_piece_remove(rook, rook_from);
+    observer.on_piece_remove(*this, rook, rook_from);
 
     add_piece(king, king_to);
-    observer.on_piece_add(king, king_to);
+    observer.on_piece_add(*this, king, king_to);
     add_piece(rook, rook_to);
-    observer.on_piece_add(rook, rook_to);
+    observer.on_piece_add(*this, rook, rook_to);
 }
 
 template <typename BoardObserver>
@@ -417,7 +416,7 @@ void Position::make_promotion(const Move move, BoardObserver observer) {
 
     remove_piece(pawn, from);
     add_piece(promotee, to);
-    observer.on_piece_promotion(pawn, promotee, from, to);
+    observer.on_piece_promotion(*this, pawn, promotee, from, to);
 }
 
 template <typename BoardObserver>
@@ -432,10 +431,10 @@ void Position::make_en_passant(const Move move, BoardObserver observer) {
     m_curr_state.captured = captured;
 
     remove_piece(captured, captured_square);
-    observer.on_piece_remove(captured, captured_square);
+    observer.on_piece_remove(*this, captured, captured_square);
 
     move_piece(piece, from, to);
-    observer.on_piece_move(piece, from, to);
+    observer.on_piece_move(*this, piece, from, to);
 }
 
 void Position::update_castling_rights(const Move move) {

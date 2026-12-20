@@ -70,7 +70,7 @@ class Position {
     Position() = default;
     ~Position() = default;
 
-    bool set_fen(const std::string &fen);
+    bool set_fen(const std::string& fen);
     std::string get_fen() const;
 
     void reset();
@@ -160,11 +160,11 @@ class Position {
   private:
     struct NullBoardObserver {
         void on_king_being_moved(Square from, Square to, Color c) {}
-        void on_piece_add(Piece piece, Square sq) {}
-        void on_piece_remove(Piece piece, Square sq) {}
-        void on_piece_move(Piece piece, Square from, Square to) {}
-        void on_piece_mutate(Piece old_piece, Piece new_piece, Square sq) {}
-        void on_piece_promotion(Piece old_piece, Piece new_piece, Square from, Square to) {}
+        void on_piece_add(const Position& pos, Piece piece, Square sq) {}
+        void on_piece_remove(const Position& pos, Piece piece, Square sq) {}
+        void on_piece_move(const Position& pos, Piece piece, Square from, Square to) {}
+        void on_piece_mutate(const Position& pos, Piece old_piece, Piece new_piece, Square sq) {}
+        void on_piece_promotion(const Position& pos, Piece old_piece, Piece new_piece, Square from, Square to) {}
 
         void finalize(Square white_king_sq, Square black_king_sq) {}
     };
@@ -205,7 +205,7 @@ class Position {
     void hash_side_key();
 
     inline void change_side() { m_stm = static_cast<Color>(m_stm ^ 1); }
-    inline BoardState &board_state() { return m_curr_state; };
+    inline BoardState& board_state() { return m_curr_state; };
 
     Piece m_board[64];
     Bitboard m_occupancies[2];
