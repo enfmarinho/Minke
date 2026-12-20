@@ -37,9 +37,9 @@ ifeq ($(OS), Windows_NT)
 	CXX ?= g++
 	CXXFLAGS += -static
 	SUFFIX := .exe
-	MKDIR := cmd /C mkdir
-	RMDIR := cmd /C rmdir /S /Q
-	RM := del
+	MKDIR := mkdir -p
+	RMDIR := rm -rf
+	RM := rm -f
 else
 	UNAME_S := $(shell uname -s)
 	SUFFIX :=
@@ -57,7 +57,11 @@ endif
 ifeq ($(CXX), clang++)
 	PGO_GEN_FLAGS := -fprofile-instr-generate
 	PGO_USE_FLAGS := -fprofile-instr-use=$(PGO_DIR)/default.profdata
-	PGO_MERGE_CMD := llvm-profdata merge -output=$(PGO_DIR)/default.profdata $(PGO_DIR)/instrumented.profraw
+	ifeq ($(UNAME_S), Darwin)
+		PGO_MERGE_CMD := xcrun llvm-profdata merge -output=$(PGO_DIR)/default.profdata $(PGO_DIR)/instrumented.profraw
+	else
+		PGO_MERGE_CMD := llvm-profdata merge -output=$(PGO_DIR)/default.profdata $(PGO_DIR)/instrumented.profraw
+	endif
 else
 	PGO_GEN_FLAGS := -fprofile-generate -fprofile-update=atomic
 	PGO_USE_FLAGS := -fprofile-use -fprofile-correction
@@ -128,9 +132,11 @@ endif
 .PHONY: all evalfile native avx2 bmi2 avx512 apple-silicon build clean
 all: $(DEFAULT_TARGET)
 
+PREPROCESS_DEFINES = $(filter -DUSE_%,$(ARCH_FLAGS))
+
 evalfile_processed: evalfile
 	@echo "Compiling nnue pre-processor program"
-	$(CXX) $(CXXFLAGS) $(ARCH_FLAGS) $(PROFILE_FLAGS) $(LDFLAGS) $(PREPROCESSOR_SRC) -o preprocess_nnue
+	$(CXX) $(CXXFLAGS) $(PREPROCESS_DEFINES) -fno-tree-vectorize -Wno-psabi $(LDFLAGS) $(PREPROCESSOR_SRC) -o preprocess_nnue
 	@echo "Pre-processing $(NNUE_FILE_PREPROCESS)"
 	./preprocess_nnue $(NNUE_FILE_PREPROCESS) $(NNUE_FILE_PROCESSED)
 
