@@ -128,9 +128,11 @@ endif
 .PHONY: all evalfile native avx2 bmi2 avx512 apple-silicon build clean
 all: $(DEFAULT_TARGET)
 
+PREPROCESS_DEFINES := $(filter -DUSE_%,$(ARCH_FLAGS))
+
 evalfile_processed: evalfile
 	@echo "Compiling nnue pre-processor program"
-	$(CXX) $(CXXFLAGS) $(ARCH_FLAGS) $(PROFILE_FLAGS) $(LDFLAGS) $(PREPROCESSOR_SRC) -o preprocess_nnue
+	$(CXX) $(CXXFLAGS) $(PREPROCESS_DEFINES) -fno-tree-vectorize -Wno-psabi $(LDFLAGS) $(PREPROCESSOR_SRC) -o preprocess_nnue
 	@echo "Pre-processing $(NNUE_FILE_PREPROCESS)"
 	./preprocess_nnue $(NNUE_FILE_PREPROCESS) $(NNUE_FILE_PROCESSED)
 
