@@ -507,13 +507,14 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             continue;
         }
 
-        if (!root && !is_mated(best_score) && !skip_quiets) {
+        if (!root && !is_mated(best_score)) {
             const CounterType lmr_scaled_depth =
                 depth * 1024 - LMR_TABLE[std::min(depth, 63)][std::min(moves_searched, 63)];
             const CounterType lmr_depth = lmr_scaled_depth / 1024;
 
             // Late Move Pruning
-            if (!pv_node &&        //
+            if (!skip_quiets &&    //
+                !pv_node &&        //
                 move.is_quiet() && //
                 moves_searched > LMP_TABLE[improving][std::min(depth, LMP_DEPTH - 1)]) {
                 skip_quiets = true;
@@ -522,7 +523,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
             // Quiet Futility pruning
             const ScoreType futility_value = node.static_eval + fp_margin() + fp_depth_factor() * lmr_depth;
-            if (!in_check                             //
+            if (!skip_quiets &&                       //
+                !in_check                             //
                 && move.is_quiet()                    //
                 && lmr_scaled_depth <= fp_max_depth() //
                 && futility_value <= alpha            //
@@ -535,7 +537,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             }
 
             // Quiet History Pruning
-            if (lmr_scaled_depth <= history_pruning_max_depth_scaled() //
+            if (!skip_quiets &&                                        //
+                lmr_scaled_depth <= history_pruning_max_depth_scaled() //
                 && move.is_quiet()                                     //
                 && td.search_history.quiet_score(td, move, ply) +
                            mp_killer1_bonus() * td.search_history.is_killer(move, ply) <
@@ -547,7 +550,9 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
             const int see_margin = move.is_quiet() ? see_quiet_pruning_factor() * lmr_depth
                                                    : see_noisy_pruning_factor() * lmr_depth * lmr_depth;
-            if ((move.is_quiet() || move_picker.picker_stage() == PICK_BAD_NOISY) && !SEE(position, move, see_margin)) {
+            if (!skip_quiets &&                                                   //
+                (move.is_quiet() || move_picker.picker_stage() == PICK_BAD_NOISY) //
+                && !SEE(position, move, see_margin)) {
                 continue;
             }
         }
