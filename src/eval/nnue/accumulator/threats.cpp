@@ -266,8 +266,7 @@ bool Threats::is_active(const ThreatDelta delta, const Bitboard occ, const Color
         return false;
     }
 
-    const Bitboard attacks = attacker_pt == PAWN ? attacks::pawn_attack(get_color(delta.attacker), delta.from)
-                                                 : attacks::piece_attack(attacker_pt, delta.from, occ);
+    const Bitboard attacks = attacks::piece_attack(delta.attacker, delta.from, occ);
     if (!(attacks & Bitboard(delta.to))) { // attacker in 'from' does not attack 'to'
         return false;
     }

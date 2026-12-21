@@ -42,6 +42,26 @@ struct MailboxWrapper {
         }
         return pos.piece_at(sq);
     }
+
+    Bitboard piece_bb(Piece p) const {
+        Bitboard bb = pos.piece_bb(p);
+        if (pos.piece_at(to) == p) {
+            bb.unset_sq(to);
+        }
+        if (piece == p) {
+            bb.set_sq(from);
+        }
+        return bb;
+    }
+
+    Bitboard piece_bb(PieceType pt, Color c) const { return piece_bb(get_piece(pt, c)); }
+
+    Bitboard piece_bb(PieceType pt) const { return piece_bb(pt, WHITE) | piece_bb(pt, BLACK); }
+
+    Bitboard attackers(Square sq, Bitboard occ) const {
+        return attacks::attackers(sq, occ, piece_bb(PAWN, WHITE), piece_bb(PAWN, BLACK), piece_bb(KNIGHT),
+                                  piece_bb(BISHOP) | piece_bb(QUEEN), piece_bb(ROOK) | piece_bb(QUEEN), piece_bb(KING));
+    }
 };
 
 Square first_occupied(Square sq, int df, int dr, Bitboard occ) {
@@ -61,13 +81,7 @@ Square first_occupied(Square sq, int df, int dr, Bitboard occ) {
 }
 
 template <bool add>
-void push_threats(UpdateContext& ctx, ThreatDelta delta, Bitboard occ) {
-    const bool white_active = Threats::is_active(delta, occ, WHITE, ctx.king_sqs[WHITE]);
-    const bool black_active = Threats::is_active(delta, occ, BLACK, ctx.king_sqs[BLACK]);
-    if (!white_active && !black_active) {
-        return;
-    }
-
+void push_threat(UpdateContext& ctx, ThreatDelta delta) {
     if constexpr (add) {
         ctx.threats_added.push(delta);
     } else {
@@ -75,29 +89,45 @@ void push_threats(UpdateContext& ctx, ThreatDelta delta, Bitboard occ) {
     }
 }
 
+Bitboard attackers_to(const Position& pos, Square sq, Bitboard) { return pos.attackers(sq); }
+
+Bitboard attackers_to(const MailboxWrapper& board, Square sq, Bitboard occ) { return board.attackers(sq, occ); }
+
 template <typename Board, bool add>
 void collect_incoming(UpdateContext& ctx, const Board& board, Piece piece, Square sq, Bitboard occ) {
-    Bitboard others = occ;
-    others.unset_sq(sq);
-    while (others) {
-        const Square from = others.poplsb();
-        const ThreatDelta delta{board.piece_at(from), from, piece, sq};
-        push_threats<add>(ctx, delta, occ);
+    if (get_piece_type(piece) == KING) {
+        return;
+    }
+
+    Bitboard attackers = attackers_to(board, sq, occ);
+    while (attackers) {
+        const Square from = attackers.poplsb();
+        const Piece attacker = board.piece_at(from);
+        if (!Threats::valid_target(attacker, piece)) {
+            continue;
+        }
+        push_threat<add>(ctx, {attacker, from, piece, sq});
     }
 }
 
 template <typename Board, bool add>
 void collect_outcoming(UpdateContext& ctx, const Board& board, Piece piece, Square sq, Bitboard occ) {
     const PieceType pt = get_piece_type(piece);
-    const Bitboard attacks =
-        (pt == PAWN) ? attacks::pawn_attack(get_color(piece), sq) : attacks::piece_attack(pt, sq, occ);
+    if (pt == KING) {
+        return;
+    }
+
+    const Bitboard attacks = attacks::piece_attack(piece, sq, occ);
 
     Bitboard victims = attacks & occ;
     victims.unset_sq(sq);
     while (victims) {
         const Square to = victims.poplsb();
-        const ThreatDelta delta{piece, sq, board.piece_at(to), to};
-        push_threats<add>(ctx, delta, occ);
+        const Piece victim = board.piece_at(to);
+        if (!Threats::valid_target(piece, victim)) {
+            continue;
+        }
+        push_threat<add>(ctx, {piece, sq, victim, to});
     }
 }
 
@@ -110,10 +140,15 @@ void collect_discovered(UpdateContext& ctx, const Board& board, Square sq, Bitbo
         if (a == NO_SQ || b == NO_SQ || a == skip || b == skip) {
             continue;
         }
-        const ThreatDelta ab{board.piece_at(a), a, board.piece_at(b), b};
-        const ThreatDelta ba{board.piece_at(b), b, board.piece_at(a), a};
-        push_threats<add>(ctx, ab, occ);
-        push_threats<add>(ctx, ba, occ);
+
+        const Piece piece_a = board.piece_at(a);
+        const Piece piece_b = board.piece_at(b);
+        if (Threats::valid_target(piece_a, piece_b) && attacks::piece_attack(piece_a, a, occ).is_set(b)) {
+            push_threat<add>(ctx, {piece_a, a, piece_b, b});
+        }
+        if (Threats::valid_target(piece_b, piece_a) && attacks::piece_attack(piece_b, b, occ).is_set(a)) {
+            push_threat<add>(ctx, {piece_b, b, piece_a, a});
+        }
     }
 }
 
