@@ -287,7 +287,9 @@ Threats::Threats(const Position &pos, Color c) {
 }
 
 void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
-                    const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq) {
+                    const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs,
+                    const StaticVector<ThreatDelta, MAX_PP_FEATURES> &pawn_adds,
+                    const StaticVector<ThreatDelta, MAX_PP_FEATURES> &pawn_subs, Color pov, Square king_sq) {
     m_neurons = prev.m_neurons;
 
     StaticVector<size_t, MAX_THREATS_FEATURES> add_idxs;

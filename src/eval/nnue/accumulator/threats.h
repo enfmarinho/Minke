@@ -24,12 +24,13 @@
 #include "core/bitboard.h"
 #include "core/position.h"
 #include "core/types.h"
+#include "eval/nnue/accumulator/pawn_pair.h"
 #include "eval/nnue/arch.h"
 #include "utils/static_vector.h"
 
 namespace minke::nnue::accumulator {
 
-constexpr size_t MAX_THREATS_FEATURES = 128;
+constexpr size_t MAX_THREATS_FEATURES = 256;
 constexpr int THREAT_INDEX_NONE = -1;
 
 struct ThreatDelta {
@@ -53,7 +54,9 @@ class alignas(64) Threats {
     std::span<const int16_t, L1_SIZE> neurons() const { return m_neurons; }
 
     void apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
-               const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq);
+               const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs,
+               const StaticVector<ThreatDelta, MAX_PP_FEATURES> &pawn_adds,
+               const StaticVector<ThreatDelta, MAX_PP_FEATURES> &pawn_subs, Color pov, Square king_sq);
 
     friend bool operator==(const Threats &lhs, const Threats &rhs);
 
