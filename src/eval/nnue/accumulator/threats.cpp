@@ -351,7 +351,7 @@ void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THR
         }
     }
 
-    const size_t fused_updates = (add_count < sub_count ? add_count : sub_count);
+    const size_t fused_updates = std::min(add_idxs.size(), sub_idxs.size());
     for (size_t k = 0; k < fused_updates; ++k) {
         const size_t add_idx = add_idxs[k];
         const size_t sub_idx = sub_idxs[k];
