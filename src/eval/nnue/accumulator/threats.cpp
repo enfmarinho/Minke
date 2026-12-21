@@ -18,6 +18,7 @@
 
 #include "eval/nnue/accumulator/threats.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -324,8 +325,6 @@ void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THR
 
     StaticVector<size_t, MAX_THREATS_FEATURES> add_idxs;
     StaticVector<size_t, MAX_THREATS_FEATURES> sub_idxs;
-    size_t add_count = 0;
-    size_t sub_count = 0;
 
     for (const ThreatDelta &add : adds) {
         if (keep_same_type(add, pov, king_sq)) {
@@ -346,13 +345,13 @@ void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THR
             m_neurons[i] += network.ft_threat_weights[add_idx + i] - network.ft_threat_weights[sub_idx + i];
         }
     }
-    for (size_t k = fused_updates; k < add_count; ++k) {
+    for (size_t k = fused_updates; k < add_idxs.size(); ++k) {
         const size_t add_idx = add_idxs[k];
         for (int i = 0; i < L1_SIZE; ++i) {
             m_neurons[i] += network.ft_threat_weights[add_idx + i];
         }
     }
-    for (size_t k = fused_updates; k < sub_count; ++k) {
+    for (size_t k = fused_updates; k < sub_idxs.size(); ++k) {
         const size_t sub_idx = sub_idxs[k];
         for (int i = 0; i < L1_SIZE; ++i) {
             m_neurons[i] -= network.ft_threat_weights[sub_idx + i];
