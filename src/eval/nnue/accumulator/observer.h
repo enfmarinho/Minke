@@ -48,29 +48,56 @@ struct BoardObserver {
         m_context.threats_needs_refresh[c] = should_flip(from) != should_flip(to);
     }
 
-    inline void on_piece_add(const Position& pos, Piece piece, Square sq) { m_context.add.push({piece, sq}); }
+    inline void on_piece_add(const Position& pos, Piece piece, Square sq) {
+        cache_king_sqs(pos);
+        m_context.add.push({piece, sq});
 
-    inline void on_piece_remove(const Position& pos, Piece piece, Square sq) { m_context.sub.push({piece, sq}); }
+        collect_change<true>(pos, piece, sq);
+    }
+
+    inline void on_piece_remove(const Position& pos, Piece piece, Square sq) {
+        cache_king_sqs(pos);
+        m_context.sub.push({piece, sq});
+
+        collect_change<false>(pos, piece, sq);
+    }
 
     inline void on_piece_move(const Position& pos, Piece piece, Square from, Square to) {
+        cache_king_sqs(pos);
         m_context.add.push({piece, to});
         m_context.sub.push({piece, from});
+
+        collect_move(pos, piece, piece, from, to);
     }
 
     inline void on_piece_mutate(const Position& pos, Piece old_piece, Piece new_piece, Square sq) {
+        cache_king_sqs(pos);
         m_context.add.push({new_piece, sq});
         m_context.sub.push({old_piece, sq});
+
+        collect_mutate(pos, old_piece, new_piece, sq);
     }
 
     inline void on_piece_promotion(const Position& pos, Piece old_piece, Piece new_piece, Square from, Square to) {
+        cache_king_sqs(pos);
         m_context.add.push({new_piece, to});
         m_context.sub.push({old_piece, from});
+
+        collect_move(pos, old_piece, new_piece, from, to);
     }
 
     inline void finalize(Square white_king_sq, Square black_king_sq) {
         m_context.king_sqs[WHITE] = white_king_sq;
         m_context.king_sqs[BLACK] = black_king_sq;
     }
+
+  private:
+    void cache_king_sqs(const Position& pos);
+
+    template <bool add>
+    void collect_change(const Position& pos, Piece piece, Square sq);
+    void collect_move(const Position& pos, Piece old_piece, Piece new_piece, Square from, Square to);
+    void collect_mutate(const Position& pos, Piece old_piece, Piece new_piece, Square sq);
 };
 
 } // namespace minke::nnue::accumulator
