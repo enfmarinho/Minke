@@ -120,7 +120,7 @@ void repermute_for_sparsity(std::unique_ptr<Network>& net) {
     std::array<int8_t, L1_SIZE> threat_tmp{};
 
     // threat ft weights
-    for (size_t f = 0; f < THREAT_FEATURE_COUNT; ++f) {
+    for (size_t f = 0; f < TI_FEATURE_COUNT; ++f) {
         int8_t* row = net->ft_threat_weights + f * L1_SIZE;
         for (size_t new_idx = 0; new_idx < L1_SIZE; ++new_idx)
             threat_tmp[new_idx] = row[perm_full[new_idx]];
