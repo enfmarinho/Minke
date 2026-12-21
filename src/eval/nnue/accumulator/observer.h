@@ -21,6 +21,7 @@
 #include <array>
 
 #include "core/types.h"
+#include "eval/nnue/accumulator/pawn_pair.h"
 #include "eval/nnue/accumulator/threats.h"
 #include "eval/nnue/arch.h"
 #include "utils/static_vector.h"
@@ -35,6 +36,9 @@ struct UpdateContext {
     std::array<bool, 2> threats_needs_refresh{};
     StaticVector<ThreatDelta, MAX_THREATS_FEATURES> threats_added;
     StaticVector<ThreatDelta, MAX_THREATS_FEATURES> threats_removed;
+
+    StaticVector<ThreatDelta, MAX_PP_FEATURES> pawn_pair_added;
+    StaticVector<ThreatDelta, MAX_PP_FEATURES> pawn_pair_removed;
 
     std::array<Square, 2> king_sqs{};
 };

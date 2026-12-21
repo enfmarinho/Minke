@@ -20,7 +20,7 @@
 
 #include "core/types.h"
 
-namespace minke::eval::accumulator {
+namespace minke::nnue::accumulator {
 
 constexpr int MAX_PP_FEATURES = 128;
 
@@ -31,4 +31,4 @@ struct PawnPairDelta {
     Square paired_sq;
 };
 
-} // namespace minke::eval::accumulator
+} // namespace minke::nnue::accumulator
