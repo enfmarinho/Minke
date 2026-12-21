@@ -137,6 +137,7 @@ TUNABLE_PARAM(nmp_depth_factor, 22, 10, 40, 1.5, 0.002)
 TUNABLE_PARAM(nmp_beta_base_margin, 201, 100, 300, 10, 0.002)
 TUNABLE_PARAM(nmp_beta_improving_margin, 53, 0, 100, 5, 0.002)
 TUNABLE_PARAM(nmp_beta_depth_factor, 1339, 500, 2000, 75, 0.002)
+TUNABLE_PARAM(nmp_near_miss_reduction_margin, 80, 0, 200, 10, 0.002)
 FIXED_PARAM(nmp_min_depth, 2, 2, 8, 0.5, 0.002)
 
 // Hindsight
@@ -178,6 +179,7 @@ TUNABLE_PARAM(quiet_hist_pruning_base, -474, -1200, 200, 70, 0.002)
 
 // SEE pruning
 TUNABLE_PARAM(see_quiet_pruning_factor, -100, -200, 0, 10, 0.002)
+TUNABLE_PARAM(noisy_see_pruning_divisor, 100, 50, 250, 10, 0.002)
 TUNABLE_PARAM(see_noisy_pruning_factor, -19, -100, 50, 7.5, 0.002)
 
 // Singular Extension

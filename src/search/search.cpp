@@ -442,8 +442,11 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
         const ScoreType null_score = -negamax(td, -beta, -beta + 1, depth - reduction, ply + 1, !cutnode);
         unmake_null_move(td);
 
-        if (null_score >= beta)
+        if (null_score >= beta) {
             return null_score;
+        } else if (depth >= 2 && null_score >= beta - nmp_near_miss_reduction_margin()) {
+            depth--;
+        }
     }
 
     // Prob Cut
@@ -504,7 +507,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             continue;
         }
 
-        if (!root && !is_mated(best_score) && !skip_quiets) {
+        if (!root && !is_mated(best_score)) {
             const CounterType lmr_scaled_depth =
                 depth * 1024 - LMR_TABLE[std::min(depth, 63)][std::min(moves_searched, 63)];
             const CounterType lmr_depth = lmr_scaled_depth / 1024;
@@ -542,9 +545,19 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
                 continue;
             }
 
-            const int see_margin = move.is_quiet() ? see_quiet_pruning_factor() * lmr_depth
-                                                   : see_noisy_pruning_factor() * lmr_depth * lmr_depth;
-            if ((move.is_quiet() || move_picker.picker_stage() == PICK_BAD_NOISY) && !SEE(position, move, see_margin)) {
+            const int see_margin = [&]() {
+                int margin = 0;
+                if (move.is_quiet()) {
+                    margin = see_quiet_pruning_factor() * lmr_depth;
+                } else {
+                    margin = see_noisy_pruning_factor() * lmr_depth * lmr_depth -
+                             td.search_history.noisy_score(td.position, move) / noisy_see_pruning_divisor();
+                }
+                return std::min(margin, 0);
+            }();
+            if ((move.is_quiet()                                                    //
+                 || (!skip_quiets && move_picker.picker_stage() == PICK_BAD_NOISY)) //
+                && !SEE(position, move, see_margin)) {
                 continue;
             }
         }
