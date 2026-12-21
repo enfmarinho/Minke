@@ -231,4 +231,24 @@ constexpr inline Bitboard piece_attack(PieceType piece_type, Square sq, const Bi
     }
 }
 
+inline Bitboard piece_attack(Piece piece, Square sq, const Bitboard& occupancy = {}) {
+    const PieceType pt = get_piece_type(piece);
+    if (pt == PAWN) {
+        return pawn_attack(get_color(piece), sq);
+    }
+    return piece_attack(pt, sq, occupancy);
+}
+
+inline Bitboard attackers(Square sq, Bitboard occupancy, Bitboard white_pawns, Bitboard black_pawns, Bitboard knights,
+                          Bitboard bishop_queens, Bitboard rook_queens, Bitboard kings) {
+    Bitboard result;
+    result |= pawn_attack(WHITE, sq) & black_pawns;
+    result |= pawn_attack(BLACK, sq) & white_pawns;
+    result |= knight_attack(sq) & knights;
+    result |= bishop_attack(sq, occupancy) & bishop_queens;
+    result |= rook_attack(sq, occupancy) & rook_queens;
+    result |= king_attack(sq) & kings;
+    return result;
+}
+
 } // namespace minke::attacks

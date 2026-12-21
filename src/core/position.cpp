@@ -682,17 +682,8 @@ bool Position::is_attacked(const Square sq) const {
 }
 
 Bitboard Position::attackers(const Square sq) const {
-    Bitboard attackers;
-    Bitboard occupancy = occ_bb();
-
-    attackers |= attacks::pawn_attack(WHITE, sq) & piece_bb(PAWN, BLACK);
-    attackers |= attacks::pawn_attack(BLACK, sq) & piece_bb(PAWN, WHITE);
-    attackers |= attacks::knight_attack(sq) & piece_bb(KNIGHT);
-    attackers |= attacks::bishop_attack(sq, occupancy) & (piece_bb(BISHOP) | piece_bb(QUEEN));
-    attackers |= attacks::rook_attack(sq, occupancy) & (piece_bb(ROOK) | piece_bb(QUEEN));
-    attackers |= attacks::king_attack(sq) & piece_bb(KING);
-
-    return attackers;
+    return attacks::attackers(sq, occ_bb(), piece_bb(PAWN, WHITE), piece_bb(PAWN, BLACK), piece_bb(KNIGHT),
+                              piece_bb(BISHOP) | piece_bb(QUEEN), piece_bb(ROOK) | piece_bb(QUEEN), piece_bb(KING));
 }
 
 bool Position::is_legal(const Move move) {
