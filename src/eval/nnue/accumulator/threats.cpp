@@ -254,11 +254,15 @@ size_t Threats::feature_idx(const ThreatDelta delta, const Color pov, const Squa
     return idx * L1_SIZE;
 }
 
+bool Threats::valid_target(const Piece attacker, const Piece victim) {
+    return THREATS_TARGET_MAP[get_piece_type(attacker)][get_piece_type(victim)] >= 0;
+}
+
 bool Threats::is_active(const ThreatDelta delta, const Bitboard occ, const Color pov, const Square king_sq) {
     const PieceType attacker_pt = get_piece_type(delta.attacker);
     const PieceType victim_pt = get_piece_type(delta.victim);
 
-    if (THREATS_TARGET_MAP[attacker_pt][victim_pt] < 0) {
+    if (!valid_target(delta.attacker, delta.victim)) {
         return false;
     }
 
