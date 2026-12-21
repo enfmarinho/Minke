@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 #include "core/bitboard.h"
 #include "core/position.h"
