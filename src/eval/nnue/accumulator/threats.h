@@ -53,9 +53,8 @@ class alignas(64) Threats {
 
     std::span<const int16_t, L1_SIZE> neurons() const { return m_neurons; }
 
-    void init(const Threats &input);
-    void add_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &add, Color pov, Square king_sq);
-    void sub_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &sub, Color pov, Square king_sq);
+    void apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
+               const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq);
 
     friend bool operator==(const Threats &lhs, const Threats &rhs);
 

@@ -91,9 +91,7 @@ void State::update_threats(const Threats& prev_pov_acc, Color pov) {
     }
 
     const Square king_sq = m_context.king_sqs[pov];
-    m_threats_accs[pov].init(prev_pov_acc);
-    m_threats_accs[pov].add_n(m_context.threats_added, pov, king_sq);
-    m_threats_accs[pov].sub_n(m_context.threats_removed, pov, king_sq);
+    m_threats_accs[pov].apply(prev_pov_acc, m_context.threats_added, m_context.threats_removed, pov, king_sq);
 
     m_threats_updated[pov] = true;
 }

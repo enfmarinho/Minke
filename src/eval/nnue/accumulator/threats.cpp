@@ -296,55 +296,77 @@ Threats::Threats() {
 }
 
 Threats::Threats(const Position &pos, Color c) {
-    StaticVector<ThreatDelta, MAX_THREATS_FEATURES> adds;
-    for (int sqi1 = a1; sqi1 <= h8; ++sqi1) {
-        const Square sq1 = static_cast<Square>(sqi1);
-        const Piece attacker = pos.piece_at(sq1);
-        if (attacker == PIECE_NONE) {
+    reset();
+
+    const Bitboard occ = pos.occ_bb();
+    const Square king_sq = pos.king_sq(c);
+
+    Bitboard pieces = occ;
+    while (pieces) {
+        const Square from = pieces.poplsb();
+        const Piece attacker = pos.piece_at(from);
+        const PieceType pt = get_piece_type(attacker);
+        if (pt == KING) {
             continue;
         }
-        for (int sqi2 = a1; sqi2 <= h8; ++sqi2) {
-            if (sqi2 == sqi1) {
+
+        const Bitboard attacks =
+            (pt == PAWN ? attacks::pawn_attack(get_color(attacker), from) : attacks::piece_attack(pt, from, occ));
+
+        Bitboard victims = attacks & occ;
+        victims.unset_sq(from);
+        while (victims) {
+            const Square to = victims.poplsb();
+            const Piece victim = pos.piece_at(to);
+            const ThreatDelta delta{attacker, from, victim, to};
+            if (!valid_target(attacker, victim) || !keep_same_type(delta, c, king_sq)) {
                 continue;
             }
-            const Square sq2 = static_cast<Square>(sqi2);
-            const Piece victim = pos.piece_at(sq2);
-            if (victim == PIECE_NONE) {
-                continue;
-            }
-            const auto delta = ThreatDelta{attacker, sq1, victim, sq2};
-            if (is_active(delta, pos.occ_bb(), c, pos.king_sq(c))) {
-                adds.push(delta);
+
+            const size_t idx = feature_idx(delta, c, king_sq);
+            for (int i = 0; i < L1_SIZE; ++i) {
+                m_neurons[i] += network.ft_threat_weights[idx + i];
             }
         }
     }
-
-    reset();
-    add_n(adds, c, pos.king_sq(c));
 }
 
-void Threats::init(const Threats &input) { m_neurons = input.m_neurons; }
+void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
+                    const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq) {
+    m_neurons = prev.m_neurons;
 
-void Threats::add_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds, Color pov, Square king_sq) {
+    StaticVector<size_t, MAX_THREATS_FEATURES> add_idxs;
+    StaticVector<size_t, MAX_THREATS_FEATURES> sub_idxs;
+    size_t add_count = 0;
+    size_t sub_count = 0;
+
     for (const ThreatDelta &add : adds) {
-        if (!keep_same_type(add, pov, king_sq)) {
-            continue;
+        if (keep_same_type(add, pov, king_sq)) {
+            add_idxs.push(feature_idx(add, pov, king_sq));
         }
+    }
+    for (const ThreatDelta &sub : subs) {
+        if (keep_same_type(sub, pov, king_sq)) {
+            sub_idxs.push(feature_idx(sub, pov, king_sq));
+        }
+    }
 
-        const size_t add_idx = feature_idx(add, pov, king_sq);
+    const size_t fused_updates = (add_count < sub_count ? add_count : sub_count);
+    for (size_t k = 0; k < fused_updates; ++k) {
+        const size_t add_idx = add_idxs[k];
+        const size_t sub_idx = sub_idxs[k];
+        for (int i = 0; i < L1_SIZE; ++i) {
+            m_neurons[i] += network.ft_threat_weights[add_idx + i] - network.ft_threat_weights[sub_idx + i];
+        }
+    }
+    for (size_t k = fused_updates; k < add_count; ++k) {
+        const size_t add_idx = add_idxs[k];
         for (int i = 0; i < L1_SIZE; ++i) {
             m_neurons[i] += network.ft_threat_weights[add_idx + i];
         }
     }
-}
-
-void Threats::sub_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq) {
-    for (const ThreatDelta &sub : subs) {
-        if (!keep_same_type(sub, pov, king_sq)) {
-            continue;
-        }
-
-        const size_t sub_idx = feature_idx(sub, pov, king_sq);
+    for (size_t k = fused_updates; k < sub_count; ++k) {
+        const size_t sub_idx = sub_idxs[k];
         for (int i = 0; i < L1_SIZE; ++i) {
             m_neurons[i] -= network.ft_threat_weights[sub_idx + i];
         }
