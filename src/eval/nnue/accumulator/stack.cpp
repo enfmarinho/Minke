@@ -99,11 +99,6 @@ void Stack::update_threats_pov(const Position &pos, Color pov) {
         return;
     }
 
-    ///// ===== TODO for first test
-    head->refresh_threats(Threats(pos, pov), pov);
-    return;
-    ///// ===== TODO for first test
-
     if (head->threats_needs_refresh(pov)) {
         head->refresh_threats(Threats(pos, pov), pov);
     } else {
