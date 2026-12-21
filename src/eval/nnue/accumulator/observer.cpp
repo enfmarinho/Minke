@@ -20,6 +20,7 @@
 
 #include "core/attacks.h"
 #include "core/types.h"
+#include "eval/nnue/accumulator/pawn_pair.h"
 #include "eval/nnue/accumulator/threats.h"
 #include "utils/utils.h"
 
@@ -81,6 +82,19 @@ void push_threat(UpdateContext& ctx, ThreatDelta delta) {
         ctx.threats_added.push(delta);
     } else {
         ctx.threats_removed.push(delta);
+    }
+}
+
+template <typename Board, bool add>
+void collect_pawn_pairs(UpdateContext& ctx, Board board, Piece piece, Square sq) {
+    if (get_piece_type(piece) != PAWN) {
+        return;
+    }
+
+    if constexpr (add) {
+        append_pawn_pairs_with(board, get_color(piece), sq, ctx.pawn_pairs_added);
+    } else {
+        append_pawn_pairs_with(board, get_color(piece), sq, ctx.pawn_pairs_removed);
     }
 }
 
@@ -168,6 +182,7 @@ void BoardObserver::collect_change(const Position& pos, Piece piece, Square sq) 
     collect_incoming<Position, add>(m_context, pos, piece, sq, occ);
     collect_outcoming<Position, add>(m_context, pos, piece, sq, occ);
     collect_discovered<Position, !add>(m_context, pos, sq, old_occ);
+    collect_pawn_pairs<Position, add>(m_context, pos, piece, sq);
 }
 template void BoardObserver::collect_change<true>(const Position& pos, Piece piece, Square sq);
 template void BoardObserver::collect_change<false>(const Position& pos, Piece piece, Square sq);
@@ -196,6 +211,9 @@ void BoardObserver::collect_move(const Position& pos, Piece old_piece, Piece new
     // add this piece new incoming and outgoing attacks
     collect_incoming<Position, true>(m_context, pos, new_piece, to, new_occ);
     collect_outcoming<Position, true>(m_context, pos, new_piece, to, new_occ);
+
+    collect_pawn_pairs<MailboxWrapper, false>(m_context, old_board, old_piece, from);
+    collect_pawn_pairs<Position, true>(m_context, pos, new_piece, to);
 }
 
 void BoardObserver::collect_mutate(const Position& pos, Piece old_piece, Piece new_piece, Square sq) {
@@ -206,6 +224,9 @@ void BoardObserver::collect_mutate(const Position& pos, Piece old_piece, Piece n
 
     collect_incoming<Position, true>(m_context, pos, new_piece, sq, occ);
     collect_outcoming<Position, true>(m_context, pos, new_piece, sq, occ);
+
+    collect_pawn_pairs<Position, false>(m_context, pos, old_piece, sq);
+    collect_pawn_pairs<Position, true>(m_context, pos, new_piece, sq);
 }
 
 } // namespace minke::nnue::accumulator

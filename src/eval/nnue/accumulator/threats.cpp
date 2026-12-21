@@ -25,6 +25,7 @@
 #include "core/attacks.h"
 #include "core/bitboard.h"
 #include "core/types.h"
+#include "eval/nnue/accumulator/pawn_pair.h"
 #include "eval/nnue/arch.h"
 #include "utils/utils.h"
 
@@ -33,7 +34,7 @@ namespace {
 
 constexpr std::array<std::array<int, PIECE_TYPE_COUNT>, PIECE_TYPE_COUNT> THREATS_TARGET_MAP = {{
     // clang-format off
-    { 0,  1, -1,  2, -1, -1},
+    {-1,  0, -1,  1, -1, -1},
     { 0,  1,  2,  3,  4, -1},
     { 0,  1,  2,  3, -1, -1},
     { 0,  1,  2,  3, -1, -1},
@@ -193,11 +194,6 @@ bool keep_same_type(const ThreatDelta delta, Color pov, Square king_sq) {
     const PieceType attacker_pt = get_piece_type(delta.attacker);
     const PieceType victim_pt = get_piece_type(delta.victim);
     if (attacker_pt != victim_pt) {
-        return true;
-    }
-
-    const bool friendly_pawns = attacker_pt == PAWN && get_color(delta.attacker) == get_color(delta.victim);
-    if (friendly_pawns) {
         return true;
     }
 
