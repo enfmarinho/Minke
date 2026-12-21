@@ -102,12 +102,12 @@ void collect_outcoming(UpdateContext& ctx, const Board& board, Piece piece, Squa
 }
 
 template <typename Board, bool add>
-void collect_discovered(UpdateContext& ctx, const Board& board, Square sq, Bitboard occ) {
+void collect_discovered(UpdateContext& ctx, const Board& board, Square sq, Bitboard occ, Square skip = NO_SQ) {
     constexpr int DIRS[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
     for (const auto& dir : DIRS) {
         const Square a = first_occupied(sq, dir[0], dir[1], occ);
         const Square b = first_occupied(sq, -dir[0], -dir[1], occ);
-        if (a == NO_SQ || b == NO_SQ) {
+        if (a == NO_SQ || b == NO_SQ || a == skip || b == skip) {
             continue;
         }
         const ThreatDelta ab{board.piece_at(a), a, board.piece_at(b), b};
@@ -161,11 +161,11 @@ void BoardObserver::collect_move(const Position& pos, Piece old_piece, Piece new
     collect_incoming<MailboxWrapper, false>(m_context, old_board, old_piece, from, old_occ);
     collect_outcoming<MailboxWrapper, false>(m_context, old_board, old_piece, from, old_occ);
 
-    // add discovered attacks
-    collect_discovered<Position, true>(m_context, pos, from, new_occ);
+    // add discovered attacks, excluding the moved piece at `to` (already handled)
+    collect_discovered<Position, true>(m_context, pos, from, new_occ, to);
 
-    // remove covered attacks
-    collect_discovered<MailboxWrapper, false>(m_context, old_board, to, old_occ);
+    // remove covered attacks, excluding the moved piece at `from` (already handled)
+    collect_discovered<MailboxWrapper, false>(m_context, old_board, to, old_occ, from);
 
     // add this piece new incoming and outgoing attacks
     collect_incoming<Position, true>(m_context, pos, new_piece, to, new_occ);

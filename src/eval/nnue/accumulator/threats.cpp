@@ -200,6 +200,31 @@ std::array THREAT_PAIR_BASE = []() {
     return bases;
 }();
 
+bool keep_same_type(const ThreatDelta delta, Color pov, Square king_sq) {
+    const PieceType attacker_pt = get_piece_type(delta.attacker);
+    const PieceType victim_pt = get_piece_type(delta.victim);
+    if (attacker_pt != victim_pt) {
+        return true;
+    }
+
+    const bool friendly_pawns = attacker_pt == PAWN && get_color(delta.attacker) == get_color(delta.victim);
+    if (friendly_pawns) {
+        return true;
+    }
+
+    int from = delta.from;
+    int to = delta.to;
+    if (pov == BLACK) {
+        from ^= 56;
+        to ^= 56;
+    }
+    if (should_flip(king_sq)) {
+        from ^= 7;
+        to ^= 7;
+    }
+    return from > to;
+}
+
 } // namespace
 
 size_t Threats::feature_idx(const ThreatDelta delta, const Color pov, const Square king_sq) {
@@ -299,6 +324,10 @@ void Threats::init(const Threats &input) { m_neurons = input.m_neurons; }
 
 void Threats::add_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds, Color pov, Square king_sq) {
     for (const ThreatDelta &add : adds) {
+        if (!keep_same_type(add, pov, king_sq)) {
+            continue;
+        }
+
         const size_t add_idx = feature_idx(add, pov, king_sq);
         for (int i = 0; i < L1_SIZE; ++i) {
             m_neurons[i] += network.ft_threat_weights[add_idx + i];
@@ -308,6 +337,10 @@ void Threats::add_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
 
 void Threats::sub_n(const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq) {
     for (const ThreatDelta &sub : subs) {
+        if (!keep_same_type(sub, pov, king_sq)) {
+            continue;
+        }
+
         const size_t sub_idx = feature_idx(sub, pov, king_sq);
         for (int i = 0; i < L1_SIZE; ++i) {
             m_neurons[i] -= network.ft_threat_weights[sub_idx + i];
