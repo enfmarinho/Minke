@@ -43,9 +43,9 @@ constexpr std::array<std::array<int, PIECE_TYPE_COUNT>, PIECE_TYPE_COUNT> THREAT
 
 constexpr std::array PIECE_TARGET_COUNT = [] {
     std::array<int32_t, PIECE_TYPE_COUNT> counts{};
-    for (int attacker = 0; attacker < PIECE_TYPE_COUNT; ++attacker) {
+    for (size_t attacker = 0; attacker < PIECE_TYPE_COUNT; ++attacker) {
         int count = 0;
-        for (int victim = 0; victim < PIECE_TYPE_COUNT; ++victim) {
+        for (size_t victim = 0; victim < PIECE_TYPE_COUNT; ++victim) {
             if (THREATS_TARGET_MAP[attacker][victim] >= 0) {
                 ++count;
             }
