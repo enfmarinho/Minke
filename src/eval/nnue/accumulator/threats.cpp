@@ -61,14 +61,7 @@ constexpr std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ> gen_piec
 
     for (int from_idx = 0; from_idx <= h8; ++from_idx) {
         const Square from = static_cast<Square>(from_idx);
-        const Bitboard pseudo_attacks = [&]() {
-            const PieceType pt = get_piece_type(p);
-            if (pt == PAWN) {
-                return attacks::pawn_attack(get_color(p), from);
-            } else {
-                return attacks::piece_attack(pt, from);
-            }
-        }();
+        const Bitboard pseudo_attacks = attacks::piece_attack(p, from);
 
         for (int to_idx = 0; to_idx <= h8; ++to_idx) {
             const Square to = static_cast<Square>(to_idx);
@@ -105,7 +98,6 @@ std::array PIECE_SPAN = [] {
     auto span_of = [](Piece p) -> size_t {
         size_t span = 0;
         const PieceType pt = get_piece_type(p);
-        const Color c = get_color(p);
         for (int sqi = a1; sqi <= h8; ++sqi) {
             const Square sq = static_cast<Square>(sqi);
             if (pt == PAWN) {
@@ -113,10 +105,8 @@ std::array PIECE_SPAN = [] {
                 if (rank == 0 || rank == 7) {
                     continue;
                 }
-                span += attacks::pawn_attack(c, sq).popcount();
-            } else {
-                span += attacks::piece_attack(pt, sq).popcount();
             }
+            span += attacks::piece_attack(p, sq).popcount();
         }
         return span;
     };
@@ -158,10 +148,8 @@ std::array THREAT_OFFSETS = []() {
                 if (rank == 0 || rank == 7) {
                     continue;
                 }
-                count += attacks::pawn_attack(get_color(p), sq).popcount();
-            } else {
-                count += attacks::piece_attack(pt, sq).popcount();
             }
+            count += attacks::piece_attack(p, sq).popcount();
         }
     };
 
@@ -310,8 +298,7 @@ Threats::Threats(const Position &pos, Color c) {
             continue;
         }
 
-        const Bitboard attacks =
-            (pt == PAWN ? attacks::pawn_attack(get_color(attacker), from) : attacks::piece_attack(pt, from, occ));
+        const Bitboard attacks = attacks::piece_attack(attacker, from, occ);
 
         Bitboard victims = attacks & occ;
         victims.unset_sq(from);
