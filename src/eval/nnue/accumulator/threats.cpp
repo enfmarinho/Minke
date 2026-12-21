@@ -74,6 +74,29 @@ constexpr std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ> gen_piec
     return idxs;
 }
 
+std::array PAWN_PAIR_MASKS = []() {
+    std::array<Bitboard, NO_SQ> masks;
+    for (int sqi = a1; sqi <= h8; ++sqi) {
+        const Square sq = static_cast<Square>(sqi);
+        Bitboard files = Bitboard::file(sq);
+        const int file = get_file(sq);
+        if (file > 0) {
+            files |= Bitboard::FILE_A << (file - 1);
+        }
+        if (file < 7) {
+            files |= Bitboard::FILE_A << (file + 1);
+        }
+        files &= ~(Bitboard::RANK_1 | Bitboard::RANK_8);
+        files.unset_sq(sq);
+        masks[sqi] = files;
+    }
+    return masks;
+}();
+
+size_t get_pawn_id(Color color, Square sq) { return 48 * static_cast<int>(color) + static_cast<int>(sq) - a2; }
+
+Bitboard pawn_pair_masks(Square sq) { return PAWN_PAIR_MASKS[sq]; }
+
 std::array PIECE_TARGET_INDICES = [] {
     std::array<std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ>, PIECE_COUNT> idxs;
 
@@ -238,6 +261,30 @@ size_t Threats::feature_idx(const ThreatDelta delta, const Color pov, const Squa
     return idx * L1_SIZE;
 }
 
+size_t Threats::pawn_pair_feature_idx(Color color, Square sq, Color paired_color, Square paired_sq, Color pov,
+                                      Square king_sq) {
+    int pov_sq = sq;
+    int pov_paired_sq = paired_sq;
+    if (pov == BLACK) {
+        pov_sq ^= 56;
+        pov_paired_sq ^= 56;
+    }
+    if (should_flip(king_sq)) {
+        pov_sq ^= 7;
+        pov_paired_sq ^= 7;
+    }
+
+    const Color pov_color = static_cast<Color>(color ^ pov);
+    const Color pov_paired_color = static_cast<Color>(paired_color ^ pov);
+
+    const int id_a = get_pawn_id(pov_color, static_cast<Square>(pov_sq));
+    const int id_b = get_pawn_id(pov_paired_color, static_cast<Square>(pov_paired_sq));
+    const int hi = std::max(id_a, id_b);
+    const int lo = std::min(id_a, id_b);
+    const int pair_idx = hi * (hi - 1) / 2 + lo;
+    return (TI_FEATURE_COUNT + pair_idx) * L1_SIZE;
+}
+
 bool Threats::valid_target(const Piece attacker, const Piece victim) {
     return THREATS_TARGET_MAP[get_piece_type(attacker)][get_piece_type(victim)] >= 0;
 }
@@ -279,26 +326,65 @@ Threats::Threats(const Position &pos, Color c) {
             }
         }
     }
+
+    StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> pawn_pairs;
+    Bitboard white_pawns = pos.piece_bb(WHITE_PAWN);
+    Bitboard black_pawns = pos.piece_bb(BLACK_PAWN);
+    while (white_pawns) {
+        const Square from = white_pawns.poplsb();
+        const Bitboard mask = pawn_pair_masks(from);
+
+        Bitboard friendly = mask & white_pawns;
+        while (friendly) {
+            pawn_pairs.push(PawnPairDelta{WHITE, from, WHITE, friendly.poplsb()});
+        }
+
+        Bitboard enemy = mask & black_pawns;
+        while (enemy) {
+            pawn_pairs.push(PawnPairDelta{WHITE, from, BLACK, enemy.poplsb()});
+        }
+    }
+    while (black_pawns) {
+        const Square from = black_pawns.poplsb();
+        Bitboard friendly = pawn_pair_masks(from) & black_pawns;
+        while (friendly) {
+            pawn_pairs.push(PawnPairDelta{BLACK, from, BLACK, friendly.poplsb()});
+        }
+    }
+
+    for (const PawnPairDelta &delta : pawn_pairs) {
+        const size_t idx =
+            pawn_pair_feature_idx(delta.color, delta.sq, delta.paired_color, delta.paired_sq, c, king_sq);
+        for (int i = 0; i < L1_SIZE; ++i) {
+            m_neurons[i] += network.ft_threat_weights[idx + i];
+        }
+    }
 }
 
 void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
                     const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs,
-                    const StaticVector<ThreatDelta, MAX_PP_FEATURES> &pawn_adds,
-                    const StaticVector<ThreatDelta, MAX_PP_FEATURES> &pawn_subs, Color pov, Square king_sq) {
+                    const StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> &pawn_adds,
+                    const StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> &pawn_subs, Color pov, Square king_sq) {
     m_neurons = prev.m_neurons;
 
-    StaticVector<size_t, MAX_THREATS_FEATURES> add_idxs;
-    StaticVector<size_t, MAX_THREATS_FEATURES> sub_idxs;
+    StaticVector<size_t, MAX_THREATS_FEATURES + MAX_PAWN_PAIR_FEATURES> add_idxs;
+    StaticVector<size_t, MAX_THREATS_FEATURES + MAX_PAWN_PAIR_FEATURES> sub_idxs;
 
     for (const ThreatDelta &add : adds) {
         if (keep_same_type(add, pov, king_sq)) {
             add_idxs.push(feature_idx(add, pov, king_sq));
         }
     }
+    for (const PawnPairDelta &add : pawn_adds) {
+        add_idxs.push(pawn_pair_feature_idx(add.color, add.sq, add.paired_color, add.paired_sq, pov, king_sq));
+    }
     for (const ThreatDelta &sub : subs) {
         if (keep_same_type(sub, pov, king_sq)) {
             sub_idxs.push(feature_idx(sub, pov, king_sq));
         }
+    }
+    for (const PawnPairDelta &sub : pawn_subs) {
+        sub_idxs.push(pawn_pair_feature_idx(sub.color, sub.sq, sub.paired_color, sub.paired_sq, pov, king_sq));
     }
 
     const size_t fused_updates = std::min(add_idxs.size(), sub_idxs.size());

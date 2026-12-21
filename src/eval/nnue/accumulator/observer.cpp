@@ -86,7 +86,7 @@ void push_threat(UpdateContext& ctx, ThreatDelta delta) {
 
 template <typename Board>
 void append_pawn_pairs_with(const Board& board, Color color, Square sq,
-                            StaticVector<PawnPairDelta, MAX_PP_FEATURES>& out) {
+                            StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES>& out) {
     Bitboard partners = pawn_pair_mask(sq) & board.piece_bb(PAWN);
     partners.unset_sq(sq);
 
