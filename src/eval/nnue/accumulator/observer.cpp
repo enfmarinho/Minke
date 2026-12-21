@@ -57,11 +57,6 @@ struct MailboxWrapper {
     Bitboard piece_bb(PieceType pt, Color c) const { return piece_bb(get_piece(pt, c)); }
 
     Bitboard piece_bb(PieceType pt) const { return piece_bb(pt, WHITE) | piece_bb(pt, BLACK); }
-
-    Bitboard attackers(Square sq, Bitboard occ) const {
-        return attacks::attackers(sq, occ, piece_bb(PAWN, WHITE), piece_bb(PAWN, BLACK), piece_bb(KNIGHT),
-                                  piece_bb(BISHOP) | piece_bb(QUEEN), piece_bb(ROOK) | piece_bb(QUEEN), piece_bb(KING));
-    }
 };
 
 Square first_occupied(Square sq, int df, int dr, Bitboard occ) {
@@ -89,17 +84,13 @@ void push_threat(UpdateContext& ctx, ThreatDelta delta) {
     }
 }
 
-Bitboard attackers_to(const Position& pos, Square sq, Bitboard) { return pos.attackers(sq); }
-
-Bitboard attackers_to(const MailboxWrapper& board, Square sq, Bitboard occ) { return board.attackers(sq, occ); }
-
 template <typename Board, bool add>
 void collect_incoming(UpdateContext& ctx, const Board& board, Piece piece, Square sq, Bitboard occ) {
     if (get_piece_type(piece) == KING) {
         return;
     }
 
-    Bitboard attackers = attackers_to(board, sq, occ);
+    Bitboard attackers = attacks::attackers(board, sq, occ);
     while (attackers) {
         const Square from = attackers.poplsb();
         const Piece attacker = board.piece_at(from);

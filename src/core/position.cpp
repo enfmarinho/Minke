@@ -681,10 +681,7 @@ bool Position::is_attacked(const Square sq) const {
     return false;
 }
 
-Bitboard Position::attackers(const Square sq) const {
-    return attacks::attackers(sq, occ_bb(), piece_bb(PAWN, WHITE), piece_bb(PAWN, BLACK), piece_bb(KNIGHT),
-                              piece_bb(BISHOP) | piece_bb(QUEEN), piece_bb(ROOK) | piece_bb(QUEEN), piece_bb(KING));
-}
+Bitboard Position::attackers(const Square sq) const { return attacks::attackers(*this, sq, occ_bb()); }
 
 bool Position::is_legal(const Move move) {
     using attacks::inbetween_mask;

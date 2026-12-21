@@ -251,4 +251,11 @@ inline Bitboard attackers(Square sq, Bitboard occupancy, Bitboard white_pawns, B
     return result;
 }
 
+template <typename Board>
+inline Bitboard attackers(const Board &board, Square sq, Bitboard occupancy) {
+    return attackers(sq, occupancy, board.piece_bb(PAWN, WHITE), board.piece_bb(PAWN, BLACK), board.piece_bb(KNIGHT),
+                     board.piece_bb(BISHOP) | board.piece_bb(QUEEN), board.piece_bb(ROOK) | board.piece_bb(QUEEN),
+                     board.piece_bb(KING));
+}
+
 } // namespace minke::attacks

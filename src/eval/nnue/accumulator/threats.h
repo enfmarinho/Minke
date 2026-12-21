@@ -43,7 +43,6 @@ class alignas(64) Threats {
   public:
     static size_t feature_idx(ThreatDelta delta, Color pov, Square king_sq);
     static bool valid_target(Piece attacker, Piece victim);
-    static bool is_active(ThreatDelta delta, Bitboard occ, Color pov, Square king_sq);
 
     Threats();
     Threats(const Position &pos, Color c);

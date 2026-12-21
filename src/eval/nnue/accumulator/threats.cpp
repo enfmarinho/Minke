@@ -247,39 +247,6 @@ bool Threats::valid_target(const Piece attacker, const Piece victim) {
     return THREATS_TARGET_MAP[get_piece_type(attacker)][get_piece_type(victim)] >= 0;
 }
 
-bool Threats::is_active(const ThreatDelta delta, const Bitboard occ, const Color pov, const Square king_sq) {
-    const PieceType attacker_pt = get_piece_type(delta.attacker);
-    const PieceType victim_pt = get_piece_type(delta.victim);
-
-    if (!valid_target(delta.attacker, delta.victim)) {
-        return false;
-    }
-
-    const Bitboard attacks = attacks::piece_attack(delta.attacker, delta.from, occ);
-    if (!(attacks & Bitboard(delta.to))) { // attacker in 'from' does not attack 'to'
-        return false;
-    }
-
-    if (attacker_pt == victim_pt) {
-        const bool friendly_panws = attacker_pt == PAWN && get_color(delta.attacker) == get_color(delta.victim);
-        if (!friendly_panws) {
-            int from = delta.from;
-            int to = delta.to;
-            if (pov == BLACK) {
-                from ^= 56;
-                to ^= 56;
-            }
-            if (should_flip(king_sq)) {
-                from ^= 7;
-                to ^= 7;
-            }
-            return from > to;
-        }
-    }
-
-    return true;
-}
-
 Threats::Threats() {
     // don't initialize array
 }
