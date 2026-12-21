@@ -25,14 +25,26 @@
 #include "core/bitboard.h"
 #include "core/position.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/pawn_pair.h"
 #include "eval/nnue/arch.h"
 #include "utils/static_vector.h"
 
 namespace minke::nnue::accumulator {
 
-constexpr size_t MAX_THREATS_FEATURES = 256;
 constexpr int THREAT_INDEX_NONE = -1;
+
+constexpr size_t MAX_THREATS_FEATURES = 256;
+constexpr size_t MAX_PP_FEATURES = 128;
+
+struct PawnPairDelta {
+    Color color;
+    Square sq;
+    Color paired_color;
+    Square paired_sq;
+};
+
+Bitboard pawn_pair_mask(Square sq);
+
+size_t pawn_pair_feature_idx(Color color, Square sq, Color paired_color, Square paired_sq, Color pov, Square king_sq);
 
 struct ThreatDelta {
     Piece attacker;

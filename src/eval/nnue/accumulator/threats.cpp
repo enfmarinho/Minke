@@ -25,7 +25,6 @@
 #include "core/attacks.h"
 #include "core/bitboard.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/pawn_pair.h"
 #include "eval/nnue/arch.h"
 #include "utils/utils.h"
 

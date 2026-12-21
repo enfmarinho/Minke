@@ -20,7 +20,6 @@
 
 #include "core/attacks.h"
 #include "core/types.h"
-#include "eval/nnue/accumulator/pawn_pair.h"
 #include "eval/nnue/accumulator/threats.h"
 #include "utils/utils.h"
 
@@ -82,6 +81,20 @@ void push_threat(UpdateContext& ctx, ThreatDelta delta) {
         ctx.threats_added.push(delta);
     } else {
         ctx.threats_removed.push(delta);
+    }
+}
+
+template <typename Board>
+void append_pawn_pairs_with(const Board& board, Color color, Square sq,
+                            StaticVector<PawnPairDelta, MAX_PP_FEATURES>& out) {
+    Bitboard partners = pawn_pair_mask(sq) & board.piece_bb(PAWN);
+    partners.unset_sq(sq);
+
+    const Bitboard white_pawns = board.piece_bb(WHITE_PAWN);
+    while (partners) {
+        const Square paired_sq = partners.poplsb();
+        const Color paired_color = (white_pawns.is_set(paired_sq) ? WHITE : BLACK);
+        out.push(PawnPairDelta{color, sq, paired_color, paired_sq});
     }
 }
 
