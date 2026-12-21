@@ -61,8 +61,10 @@ Square first_occupied(Square sq, int df, int dr, Bitboard occ) {
 }
 
 template <bool add>
-void push_threats(UpdateContext& ctx, ThreatDelta delta, Bitboard occ, Color pov) {
-    if (!Threats::is_active(delta, occ, pov, ctx.king_sqs[pov])) {
+void push_threats(UpdateContext& ctx, ThreatDelta delta, Bitboard occ) {
+    const bool white_active = Threats::is_active(delta, occ, WHITE, ctx.king_sqs[WHITE]);
+    const bool black_active = Threats::is_active(delta, occ, BLACK, ctx.king_sqs[BLACK]);
+    if (!white_active && !black_active) {
         return;
     }
 
@@ -80,8 +82,7 @@ void collect_incoming(UpdateContext& ctx, const Board& board, Piece piece, Squar
     while (others) {
         const Square from = others.poplsb();
         const ThreatDelta delta{board.piece_at(from), from, piece, sq};
-        push_threats<add>(ctx, delta, occ, WHITE);
-        push_threats<add>(ctx, delta, occ, BLACK);
+        push_threats<add>(ctx, delta, occ);
     }
 }
 
@@ -96,8 +97,7 @@ void collect_outcoming(UpdateContext& ctx, const Board& board, Piece piece, Squa
     while (victims) {
         const Square to = victims.poplsb();
         const ThreatDelta delta{piece, sq, board.piece_at(to), to};
-        push_threats<add>(ctx, delta, occ, WHITE);
-        push_threats<add>(ctx, delta, occ, BLACK);
+        push_threats<add>(ctx, delta, occ);
     }
 }
 
@@ -112,10 +112,8 @@ void collect_discovered(UpdateContext& ctx, const Board& board, Square sq, Bitbo
         }
         const ThreatDelta ab{board.piece_at(a), a, board.piece_at(b), b};
         const ThreatDelta ba{board.piece_at(b), b, board.piece_at(a), a};
-        push_threats<add>(ctx, ab, occ, WHITE);
-        push_threats<add>(ctx, ab, occ, BLACK);
-        push_threats<add>(ctx, ba, occ, WHITE);
-        push_threats<add>(ctx, ba, occ, WHITE);
+        push_threats<add>(ctx, ab, occ);
+        push_threats<add>(ctx, ba, occ);
     }
 }
 
@@ -142,7 +140,7 @@ void BoardObserver::collect_change(const Position& pos, Piece piece, Square sq) 
     }();
 
     collect_incoming<Position, add>(m_context, pos, piece, sq, occ);
-    collect_incoming<Position, add>(m_context, pos, piece, sq, occ);
+    collect_outcoming<Position, add>(m_context, pos, piece, sq, occ);
     collect_discovered<Position, !add>(m_context, pos, sq, old_occ);
 }
 template void BoardObserver::collect_change<true>(const Position& pos, Piece piece, Square sq);

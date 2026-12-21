@@ -46,6 +46,7 @@ struct BoardObserver {
         m_context.psq_needs_refresh[c] |= should_flip(from) != should_flip(to);
         m_context.psq_needs_refresh[c] |= king_bucket_idx(from, c) != king_bucket_idx(to, c);
         m_context.threats_needs_refresh[c] = should_flip(from) != should_flip(to);
+        m_context.king_sqs[c] = to;
     }
 
     inline void on_piece_add(const Position& pos, Piece piece, Square sq) {
