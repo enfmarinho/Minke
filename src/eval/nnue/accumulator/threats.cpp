@@ -95,8 +95,6 @@ std::array PAWN_PAIR_MASKS = []() {
 
 size_t get_pawn_id(Color color, Square sq) { return 48 * static_cast<int>(color) + static_cast<int>(sq) - a2; }
 
-Bitboard pawn_pair_masks(Square sq) { return PAWN_PAIR_MASKS[sq]; }
-
 std::array PIECE_TARGET_INDICES = [] {
     std::array<std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ>, PIECE_COUNT> idxs;
 
@@ -234,6 +232,8 @@ bool keep_same_type(const ThreatDelta delta, Color pov, Square king_sq) {
 
 } // namespace
 
+Bitboard pawn_pair_mask(Square sq) { return PAWN_PAIR_MASKS[sq]; }
+
 size_t Threats::feature_idx(const ThreatDelta delta, const Color pov, const Square king_sq) {
     int attacker = delta.attacker;
     int victim = delta.victim;
@@ -332,7 +332,7 @@ Threats::Threats(const Position &pos, Color c) {
     Bitboard black_pawns = pos.piece_bb(BLACK_PAWN);
     while (white_pawns) {
         const Square from = white_pawns.poplsb();
-        const Bitboard mask = pawn_pair_masks(from);
+        const Bitboard mask = pawn_pair_mask(from);
 
         Bitboard friendly = mask & white_pawns;
         while (friendly) {
@@ -346,7 +346,7 @@ Threats::Threats(const Position &pos, Color c) {
     }
     while (black_pawns) {
         const Square from = black_pawns.poplsb();
-        Bitboard friendly = pawn_pair_masks(from) & black_pawns;
+        Bitboard friendly = pawn_pair_mask(from) & black_pawns;
         while (friendly) {
             pawn_pairs.push(PawnPairDelta{BLACK, from, BLACK, friendly.poplsb()});
         }

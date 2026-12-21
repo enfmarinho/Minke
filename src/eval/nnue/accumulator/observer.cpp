@@ -99,7 +99,7 @@ void append_pawn_pairs_with(const Board& board, Color color, Square sq,
 }
 
 template <typename Board, bool add>
-void collect_pawn_pairs(UpdateContext& ctx, Board board, Piece piece, Square sq) {
+void collect_pawn_pairs(UpdateContext& ctx, const Board& board, Piece piece, Square sq) {
     if (get_piece_type(piece) != PAWN) {
         return;
     }
