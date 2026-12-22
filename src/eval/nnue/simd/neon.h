@@ -71,6 +71,8 @@ inline vepi8 add_i8(vepi8 a, vepi8 b) { return vaddq_s8(a, b); }
 
 inline vepi8 sub_i8(vepi8 a, vepi8 b) { return vsubq_s8(a, b); }
 
+inline vepi16 cvt_i8_i16(const void* ptr) { return vmovl_s8(vld1_s8(static_cast<const int8_t*>(ptr))); }
+
 /// i16
 inline vepi16 zero_i16() { return vdupq_n_s16(0); }
 

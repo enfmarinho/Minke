@@ -26,6 +26,7 @@
 #include "core/bitboard.h"
 #include "core/types.h"
 #include "eval/nnue/arch.h"
+#include "eval/nnue/simd.h"
 #include "utils/utils.h"
 
 namespace minke::nnue::accumulator {
@@ -210,6 +211,83 @@ std::array THREAT_PAIR_BASE = []() {
     return bases;
 }();
 
+constexpr size_t MAX_REFRESH_FEATURES = MAX_THREATS_FEATURES + MAX_PAWN_PAIR_FEATURES;
+
+template <size_t MAX_ADDS, size_t MAX_SUBS>
+void apply_threat_rows(int16_t *neurons, const StaticVector<size_t, MAX_ADDS> &add_idxs,
+                       const StaticVector<size_t, MAX_SUBS> &sub_idxs) {
+#if USE_SIMD
+    using namespace simd;
+
+#ifdef USE_AVX512
+    constexpr size_t NUM_REGISTERS = L1_SIZE / CHUNK_SIZE_16BIT;
+#else
+    constexpr size_t NUM_REGISTERS = 8;
+#endif
+    static_assert(L1_SIZE % (NUM_REGISTERS * CHUNK_SIZE_16BIT) == 0);
+
+    vepi16 threat_regs[NUM_REGISTERS];
+
+    for (size_t idx = 0; idx < L1_SIZE; idx += NUM_REGISTERS * CHUNK_SIZE_16BIT) {
+        // Init registers with the current threat accumulator
+        for (size_t i = 0; i < NUM_REGISTERS; ++i) {
+            threat_regs[i] = load_i16(&neurons[idx + i * CHUNK_SIZE_16BIT]);
+        }
+
+        const size_t fused_updates = std::min(add_idxs.size(), sub_idxs.size());
+        for (size_t k = 0; k < fused_updates; ++k) {
+            const int8_t *add_weights = &network.ft_threat_weights[add_idxs[k]];
+            const int8_t *sub_weights = &network.ft_threat_weights[sub_idxs[k]];
+            for (size_t i = 0; i < NUM_REGISTERS; ++i) {
+                const size_t column = idx + i * CHUNK_SIZE_16BIT;
+                threat_regs[i] = add_i16(threat_regs[i],
+                                         sub_i16(cvt_i8_i16(add_weights + column), cvt_i8_i16(sub_weights + column)));
+            }
+        }
+        for (size_t k = fused_updates; k < add_idxs.size(); ++k) {
+            const int8_t *add_weights = &network.ft_threat_weights[add_idxs[k]];
+            for (size_t i = 0; i < NUM_REGISTERS; ++i) {
+                const size_t column = idx + i * CHUNK_SIZE_16BIT;
+                threat_regs[i] = add_i16(threat_regs[i], cvt_i8_i16(add_weights + column));
+            }
+        }
+        for (size_t k = fused_updates; k < sub_idxs.size(); ++k) {
+            const int8_t *sub_weights = &network.ft_threat_weights[sub_idxs[k]];
+            for (size_t i = 0; i < NUM_REGISTERS; ++i) {
+                const size_t column = idx + i * CHUNK_SIZE_16BIT;
+                threat_regs[i] = sub_i16(threat_regs[i], cvt_i8_i16(sub_weights + column));
+            }
+        }
+
+        for (size_t i = 0; i < NUM_REGISTERS; ++i) {
+            store_i16(&neurons[idx + i * CHUNK_SIZE_16BIT], threat_regs[i]);
+        }
+    }
+#else
+    const size_t fused_updates = std::min(add_idxs.size(), sub_idxs.size());
+    for (size_t k = 0; k < fused_updates; ++k) {
+        const size_t add_idx = add_idxs[k];
+        const size_t sub_idx = sub_idxs[k];
+        for (int column = 0; column < L1_SIZE; ++column) {
+            neurons[column] +=
+                network.ft_threat_weights[add_idx + column] - network.ft_threat_weights[sub_idx + column];
+        }
+    }
+    for (size_t k = fused_updates; k < add_idxs.size(); ++k) {
+        const size_t add_idx = add_idxs[k];
+        for (int column = 0; column < L1_SIZE; ++column) {
+            neurons[column] += network.ft_threat_weights[add_idx + column];
+        }
+    }
+    for (size_t k = fused_updates; k < sub_idxs.size(); ++k) {
+        const size_t sub_idx = sub_idxs[k];
+        for (int column = 0; column < L1_SIZE; ++column) {
+            neurons[column] -= network.ft_threat_weights[sub_idx + column];
+        }
+    }
+#endif
+}
+
 bool keep_same_type(const ThreatDelta delta, Color pov, Square king_sq) {
     const PieceType attacker_pt = get_piece_type(delta.attacker);
     const PieceType victim_pt = get_piece_type(delta.victim);
@@ -299,6 +377,7 @@ Threats::Threats(const Position &pos, Color c) {
     const Bitboard occ = pos.occ_bb();
     const Square king_sq = pos.king_sq(c);
 
+    StaticVector<size_t, MAX_REFRESH_FEATURES> add_idxs;
     Bitboard pieces = occ;
     while (pieces) {
         const Square from = pieces.poplsb();
@@ -320,14 +399,10 @@ Threats::Threats(const Position &pos, Color c) {
                 continue;
             }
 
-            const size_t idx = feature_idx(delta, c, king_sq);
-            for (int i = 0; i < L1_SIZE; ++i) {
-                m_neurons[i] += network.ft_threat_weights[idx + i];
-            }
+            add_idxs.push(feature_idx(delta, c, king_sq));
         }
     }
 
-    StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> pawn_pairs;
     Bitboard white_pawns = pos.piece_bb(WHITE_PAWN);
     Bitboard black_pawns = pos.piece_bb(BLACK_PAWN);
     while (white_pawns) {
@@ -336,29 +411,24 @@ Threats::Threats(const Position &pos, Color c) {
 
         Bitboard friendly = mask & white_pawns;
         while (friendly) {
-            pawn_pairs.push(PawnPairDelta{WHITE, from, WHITE, friendly.poplsb()});
+            add_idxs.push(pawn_pair_feature_idx(WHITE, from, WHITE, friendly.poplsb(), c, king_sq));
         }
 
         Bitboard enemy = mask & black_pawns;
         while (enemy) {
-            pawn_pairs.push(PawnPairDelta{WHITE, from, BLACK, enemy.poplsb()});
+            add_idxs.push(pawn_pair_feature_idx(WHITE, from, BLACK, enemy.poplsb(), c, king_sq));
         }
     }
     while (black_pawns) {
         const Square from = black_pawns.poplsb();
         Bitboard friendly = pawn_pair_mask(from) & black_pawns;
         while (friendly) {
-            pawn_pairs.push(PawnPairDelta{BLACK, from, BLACK, friendly.poplsb()});
+            add_idxs.push(pawn_pair_feature_idx(BLACK, from, BLACK, friendly.poplsb(), c, king_sq));
         }
     }
 
-    for (const PawnPairDelta &delta : pawn_pairs) {
-        const size_t idx =
-            pawn_pair_feature_idx(delta.color, delta.sq, delta.paired_color, delta.paired_sq, c, king_sq);
-        for (int i = 0; i < L1_SIZE; ++i) {
-            m_neurons[i] += network.ft_threat_weights[idx + i];
-        }
-    }
+    StaticVector<size_t, 1> sub_idxs;
+    apply_threat_rows(m_neurons.data(), add_idxs, sub_idxs);
 }
 
 void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
@@ -387,26 +457,7 @@ void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THR
         sub_idxs.push(pawn_pair_feature_idx(sub.color, sub.sq, sub.paired_color, sub.paired_sq, pov, king_sq));
     }
 
-    const size_t fused_updates = std::min(add_idxs.size(), sub_idxs.size());
-    for (size_t k = 0; k < fused_updates; ++k) {
-        const size_t add_idx = add_idxs[k];
-        const size_t sub_idx = sub_idxs[k];
-        for (int i = 0; i < L1_SIZE; ++i) {
-            m_neurons[i] += network.ft_threat_weights[add_idx + i] - network.ft_threat_weights[sub_idx + i];
-        }
-    }
-    for (size_t k = fused_updates; k < add_idxs.size(); ++k) {
-        const size_t add_idx = add_idxs[k];
-        for (int i = 0; i < L1_SIZE; ++i) {
-            m_neurons[i] += network.ft_threat_weights[add_idx + i];
-        }
-    }
-    for (size_t k = fused_updates; k < sub_idxs.size(); ++k) {
-        const size_t sub_idx = sub_idxs[k];
-        for (int i = 0; i < L1_SIZE; ++i) {
-            m_neurons[i] -= network.ft_threat_weights[sub_idx + i];
-        }
-    }
+    apply_threat_rows(m_neurons.data(), add_idxs, sub_idxs);
 }
 
 bool operator==(const Threats &lhs, const Threats &rhs) { return lhs.m_neurons == rhs.m_neurons; }
