@@ -23,27 +23,31 @@
 
 #include "core/position.h"
 #include "core/types.h"
+#include "eval/nnue/accumulator/psq.h"
 #include "eval/nnue/accumulator/state.h"
 
 namespace minke::nnue::accumulator {
 
-void Stack::refresh(const Position &pos) {
+void Stack::reset(const Position &pos) {
     const auto &white_perspective_acc = m_finny_table.update(pos, WHITE);
     const auto &black_perspective_acc = m_finny_table.update(pos, BLACK);
 
     m_stack.clear();
-    m_stack.emplace_back(white_perspective_acc, black_perspective_acc, pos.king_sq(WHITE), pos.king_sq(BLACK));
+    m_stack.emplace_back(white_perspective_acc, black_perspective_acc);
 
-    assert(m_stack.back().updated(WHITE));
-    assert(m_stack.back().updated(BLACK));
-    assert(m_stack.back().pov(WHITE) == Perspective(pos, WHITE));
-    assert(m_stack.back().pov(BLACK) == Perspective(pos, BLACK));
+    m_stack.back().refresh_threats(Threats(pos, WHITE), WHITE);
+    m_stack.back().refresh_threats(Threats(pos, BLACK), BLACK);
+
+    assert(m_stack.back().psq_updated(WHITE));
+    assert(m_stack.back().psq_updated(BLACK));
+    assert(m_stack.back().psq_pov(WHITE) == Psq(pos, WHITE));
+    assert(m_stack.back().psq_pov(BLACK) == Psq(pos, BLACK));
 }
 
-// TODO: simplify this API
-void Stack::push(const DirtyPiece dp, const Square white_king_sq, const Square black_king_sq) {
+BoardObserver Stack::push() {
     assert(!m_stack.empty()); // NNUE must have been initialized with the 'refresh' method before pushing
-    m_stack.emplace_back(dp, white_king_sq, black_king_sq);
+    m_stack.emplace_back();
+    return m_stack.back().observer();
 }
 
 void Stack::pop() { m_stack.pop_back(); }
@@ -54,27 +58,66 @@ const State &Stack::update_top(const Position &pos) {
     return m_stack.back();
 }
 
-void Stack::update_pov(const Position &pos, const Color pov) {
+void Stack::update_pov(const Position &pos, Color pov) {
+    update_psq_pov(pos, pov);
+    update_threats_pov(pos, pov);
+}
+
+void Stack::update_psq_pov(const Position &pos, const Color pov) {
     auto head = m_stack.rbegin();
 
-    if (head->updated(pov))
+    if (head->psq_updated(pov)) {
         return;
+    }
 
-    for (auto iter = m_stack.rbegin() + 1; iter != m_stack.rend(); ++iter) {
-        if (iter->needs_refresh(pov, pos.king_sq(pov))) {
-            const Perspective &acc = m_finny_table.update(pos, pov);
-            head->refresh(acc, pov);
-            break;
-        } else if (iter->updated(pov)) {
-            while (iter != head) {
-                (iter - 1)->update(iter->pov(pov), pov);
-                --iter;
+    if (head->psq_needs_refresh(pov)) {
+        const Psq &acc = m_finny_table.update(pos, pov);
+        head->refresh_psq(acc, pov);
+    } else {
+        for (auto iter = m_stack.rbegin() + 1; iter != m_stack.rend(); ++iter) {
+            if (iter->psq_updated(pov)) {
+                while (iter != head) {
+                    (iter - 1)->update_psq(iter->psq_pov(pov), pov);
+                    --iter;
+                }
+                break;
             }
-            break;
+            if (iter->psq_needs_refresh(pov)) {
+                const Psq &acc = m_finny_table.update(pos, pov);
+                head->refresh_psq(acc, pov);
+                break;
+            }
         }
     }
-    assert(head->updated(pov));
-    assert(head->pov(pov) == Perspective(pos, pov));
+    assert(head->psq_updated(pov));
+    assert(head->psq_pov(pov) == Psq(pos, pov));
+}
+
+void Stack::update_threats_pov(const Position &pos, Color pov) {
+    auto head = m_stack.rbegin();
+    if (head->threats_updated(pov)) {
+        return;
+    }
+
+    if (head->threats_needs_refresh(pov)) {
+        head->refresh_threats(Threats(pos, pov), pov);
+    } else {
+        for (auto iter = m_stack.rbegin() + 1; iter != m_stack.rend(); ++iter) {
+            if (iter->threats_updated(pov)) {
+                while (iter != head) {
+                    (iter - 1)->update_threats(iter->threats_pov(pov), pov);
+                    --iter;
+                }
+                break;
+            }
+            if (iter->threats_needs_refresh(pov)) {
+                head->refresh_threats(Threats(pos, pov), pov);
+                break;
+            }
+        }
+    }
+    assert(head->threats_updated(pov));
+    assert(head->threats_pov(pov) == Threats(pos, pov));
 }
 
 } // namespace minke::nnue::accumulator

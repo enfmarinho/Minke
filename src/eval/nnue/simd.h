@@ -18,6 +18,10 @@
 
 #pragma once
 
+#if USE_SIMD && USE_AVX2
 #include "eval/nnue/simd/avx2.h"
+#elif USE_SIMD && USE_AVX512
 #include "eval/nnue/simd/avx512.h"
+#elif USE_SIMD && USE_NEON
 #include "eval/nnue/simd/neon.h"
+#endif

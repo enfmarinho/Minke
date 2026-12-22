@@ -19,84 +19,98 @@
 #include "eval/nnue/accumulator/state.h"
 
 #include "core/types.h"
-#include "eval/nnue/accumulator/perspective.h"
 
 namespace minke::nnue::accumulator {
 
-State::State(const Perspective &white_perspective_acc, const Perspective &black_perspective_acc,
-             const Square white_king_sq, const Square black_king_sq)
-    : m_perspective_accs{white_perspective_acc, black_perspective_acc} {
-    m_updated[WHITE] = m_updated[BLACK] = true;
-    m_king_sqs[WHITE] = white_king_sq;
-    m_king_sqs[BLACK] = black_king_sq;
+State::State() {
+    m_context = UpdateContext();
+
+    m_psq_updated[WHITE] = false;
+    m_psq_updated[BLACK] = false;
+
+    m_threats_updated[WHITE] = false;
+    m_threats_updated[BLACK] = false;
 }
 
-State::State(const DirtyPiece dp, const Square white_king_sq, const Square black_king_sq) {
-    init(dp, white_king_sq, black_king_sq);
+State::State(const Psq& white_pov_acc, const Psq& black_pov_acc) {
+    m_psq_accs[WHITE] = white_pov_acc;
+    m_psq_accs[BLACK] = black_pov_acc;
+
+    m_psq_updated[WHITE] = true;
+    m_psq_updated[BLACK] = true;
+
+    m_threats_updated[WHITE] = false;
+    m_threats_updated[BLACK] = false;
 }
 
-void State::init(const DirtyPiece dp, const Square white_king_sq, const Square black_king_sq) {
-    m_updated[WHITE] = m_updated[BLACK] = false;
-
-    m_king_sqs[WHITE] = white_king_sq;
-    m_king_sqs[BLACK] = black_king_sq;
-
-    m_dirty_piece = dp;
-}
-
-void State::update(const Perspective &prev_perspective_acc, const Color pov) {
-    if (m_updated[pov])
+void State::update_psq(const Psq& prev_perspective_acc, Color pov) {
+    if (m_psq_updated[pov])
         return;
 
+    const Square king_sq = m_context.king_sqs[pov];
+    const size_t add_size = m_context.add.size();
+    const size_t sub_size = m_context.sub.size();
     // clang-format off
-    switch (m_dirty_piece.move_type) {
-        case ADD_SUB:
-            m_perspective_accs[pov].add_sub(prev_perspective_acc, 
-                                            feature_idx(m_dirty_piece.add0, m_king_sqs[pov], pov),
-                                            feature_idx(m_dirty_piece.sub0, m_king_sqs[pov], pov));
-            break;
-        case ADD_SUB2:
-            m_perspective_accs[pov].add_sub2(prev_perspective_acc, 
-                                             feature_idx(m_dirty_piece.add0, m_king_sqs[pov], pov),
-                                             feature_idx(m_dirty_piece.sub0, m_king_sqs[pov], pov),
-                                             feature_idx(m_dirty_piece.sub1, m_king_sqs[pov], pov));
-            break;
-        case ADD2_SUB2:
-            m_perspective_accs[pov].add2_sub2(prev_perspective_acc, 
-                                              feature_idx(m_dirty_piece.add0, m_king_sqs[pov], pov), 
-                                              feature_idx(m_dirty_piece.add1, m_king_sqs[pov], pov),
-                                              feature_idx(m_dirty_piece.sub0, m_king_sqs[pov], pov), 
-                                              feature_idx(m_dirty_piece.sub1, m_king_sqs[pov], pov));
-            break;
-        default:
-            assert(false);
-            __builtin_unreachable();
+    if (add_size == 1 && sub_size == 1) {
+        m_psq_accs[pov].add_sub(prev_perspective_acc,
+                                          Psq::feature_idx(m_context.add[0], king_sq, pov),
+                                          Psq::feature_idx(m_context.sub[0], king_sq, pov));
+    } else if (add_size == 1 && sub_size == 2) {
+        m_psq_accs[pov].add_sub2(prev_perspective_acc,
+                                          Psq::feature_idx(m_context.add[0], king_sq, pov),
+                                          Psq::feature_idx(m_context.sub[0], king_sq, pov),
+                                          Psq::feature_idx(m_context.sub[1], king_sq, pov));
+    } else if (add_size == 2 && sub_size == 2) {
+        m_psq_accs[pov].add2_sub2(prev_perspective_acc,
+                                          Psq::feature_idx(m_context.add[0], king_sq, pov),
+                                          Psq::feature_idx(m_context.add[1], king_sq, pov),
+                                          Psq::feature_idx(m_context.sub[0], king_sq, pov),
+                                          Psq::feature_idx(m_context.sub[1], king_sq, pov));
+    } else {
+        __builtin_unreachable();
     }
     // clang-format on
 
-    m_updated[pov] = true;
+    m_psq_updated[pov] = true;
 }
 
-bool State::needs_refresh(const Color pov, const Square new_king_sq) const {
-    return (new_king_sq & 0b100) != (m_king_sqs[pov] & 0b100) ||                       // King crossed half of the board
-           king_bucket_idx(new_king_sq, pov) != king_bucket_idx(m_king_sqs[pov], pov); // King bucket change
+void State::refresh_psq(const Psq& acc, Color pov) {
+    m_psq_accs[pov] = acc;
+    m_psq_updated[pov] = true;
 }
 
-void State::refresh(const Perspective &finny_table_neurons, const Color side) {
-    m_perspective_accs[side] = finny_table_neurons;
-    m_updated[side] = true;
-}
+bool State::psq_updated(Color pov) const { return m_psq_updated[pov]; }
 
-// This does not check if the Accumulators are identical, only their neurons. Used for debugging
-bool operator==(const State &lhs, const State &rhs) {
-    for (int color_i = 0; color_i <= 1; ++color_i) {
-        Color color = static_cast<Color>(color_i);
-        if (lhs.pov(color) != rhs.pov(color))
-            return false;
-        if (lhs.m_updated[color] != rhs.m_updated[color])
-            return false;
+bool State::psq_needs_refresh(Color pov) const { return m_context.psq_needs_refresh[pov]; };
+
+const Psq& State::psq_pov(Color pov) const { return m_psq_accs[pov]; }
+
+void State::update_threats(const Threats& prev_pov_acc, Color pov) {
+    if (m_threats_updated[pov]) {
+        return;
     }
 
-    return true;
+    const Square king_sq = m_context.king_sqs[pov];
+    m_threats_accs[pov].apply(prev_pov_acc, m_context.threats_added, m_context.threats_removed, pov, king_sq);
+
+    m_threats_updated[pov] = true;
 }
+
+void State::refresh_threats(const Threats& acc, Color pov) {
+    if (m_threats_updated[pov]) {
+        return;
+    }
+
+    m_threats_accs[pov] = acc;
+    m_threats_updated[pov] = true;
+}
+
+bool State::threats_updated(Color pov) const { return m_threats_updated[pov]; }
+
+bool State::threats_needs_refresh(Color pov) const { return m_context.threats_needs_refresh[pov]; }
+
+const Threats& State::threats_pov(Color pov) const { return m_threats_accs[pov]; }
+
+BoardObserver State::observer() { return BoardObserver{m_context}; }
+
 } // namespace minke::nnue::accumulator

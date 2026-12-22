@@ -49,7 +49,9 @@ inline int apply_material_scaling(const Position& pos, ScoreType raw_eval) {
 ScoreType evaluate(const Position& pos, const nnue::accumulator::State& acc_state) {
     const int bucket = nnue::output_bucket(pos.piece_count());
 
-    return nnue::propagate(acc_state.pov(pos.stm()).neurons(), acc_state.pov(pos.nstm()).neurons(), bucket);
+    return nnue::propagate(acc_state.psq_pov(pos.stm()).neurons(), acc_state.psq_pov(pos.nstm()).neurons(),
+                           acc_state.threats_pov(pos.stm()).neurons(), acc_state.threats_pov(pos.nstm()).neurons(),
+                           bucket);
 }
 
 ScoreType evaluate(ThreadData& td) { return evaluate(td.position, td.acc_stack.update_top(td.position)); }

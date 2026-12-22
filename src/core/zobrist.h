@@ -58,7 +58,7 @@ constexpr HashKeys HASH_KEYS = []() {
     return hash_keys;
 }();
 
-inline HashType piece_square_key(PieceSquare psq) { return HASH_KEYS.pieces[psq.piece][psq.sq]; }
+inline HashType piece_square_key(Piece p, Square sq) { return HASH_KEYS.pieces[p][sq]; }
 
 inline HashType castle_key(uint8_t castling_rights) { return HASH_KEYS.castle[castling_rights]; }
 

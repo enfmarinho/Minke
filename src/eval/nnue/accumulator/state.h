@@ -18,36 +18,42 @@
 
 #pragma once
 
+#include <array>
+
 #include "core/types.h"
-#include "eval/nnue/accumulator/perspective.h"
+#include "eval/nnue/accumulator/observer.h"
+#include "eval/nnue/accumulator/psq.h"
+#include "eval/nnue/accumulator/threats.h"
 
 namespace minke::nnue::accumulator {
 
 class alignas(64) State {
   public:
-    State() = delete;
-    State(const Perspective &white_perspective_acc, const Perspective &black_perspective_acc, Square white_king_sq,
-          Square black_king_sq);
-    State(DirtyPiece dp, Square white_king_sq, Square black_king_sq);
+    State();
+    State(const Psq& white_pov_acc, const Psq& black_pov_acc);
     ~State() = default;
 
-    void update(const Perspective &prev_perspective_acc, Color pov);
-    inline bool updated(Color pov) const { return m_updated[pov]; }
+    void update_psq(const Psq& prev_pov_acc, Color pov);
+    void refresh_psq(const Psq& acc, Color pov);
+    bool psq_updated(Color pov) const;
+    bool psq_needs_refresh(Color pov) const;
+    const Psq& psq_pov(Color pov) const;
 
-    bool needs_refresh(Color side, Square new_king_sq) const;
-    void refresh(const Perspective &finny_table_neurons, Color side);
+    void update_threats(const Threats& prev_pov_acc, Color pov);
+    void refresh_threats(const Threats& acc, Color pov);
+    bool threats_updated(Color pov) const;
+    bool threats_needs_refresh(Color pov) const;
+    const Threats& threats_pov(Color pov) const;
 
-    inline const Perspective &pov(Color pov) const { return m_perspective_accs[pov]; }
-
-    friend bool operator==(const State &lhs, const State &rhs);
+    BoardObserver observer();
 
   private:
-    void init(DirtyPiece dp, Square white_king_sq, Square black_king_sq);
+    alignas(64) std::array<Psq, 2> m_psq_accs;
+    alignas(64) std::array<Threats, 2> m_threats_accs;
+    UpdateContext m_context;
 
-    alignas(64) Perspective m_perspective_accs[2];
-    bool m_updated[2];
-    Square m_king_sqs[2];
-    DirtyPiece m_dirty_piece;
+    std::array<bool, 2> m_psq_updated;
+    std::array<bool, 2> m_threats_updated;
 };
 
 } // namespace minke::nnue::accumulator

@@ -19,13 +19,11 @@
 #pragma once
 
 #include "core/types.h"
+#include "eval/nnue/accumulator/state.h"
 
 namespace minke {
 struct ThreadData;
 class Position;
-namespace nnue::accumulator {
-class State;
-}
 
 namespace eval {
 

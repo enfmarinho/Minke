@@ -34,9 +34,11 @@ namespace minke::nnue {
 
 namespace {
 
-void activate_ft(std::span<const int16_t, L1_SIZE> stm_acc, std::span<const int16_t, L1_SIZE> ntm_acc,
+void activate_ft(std::span<const int16_t, L1_SIZE> stm_psq_acc, std::span<const int16_t, L1_SIZE> ntm_psq_acc,
+                 std::span<const int16_t, L1_SIZE> stm_threats_acc, std::span<const int16_t, L1_SIZE> ntm_threats_acc,
                  std::span<uint8_t, L1_SIZE> outputs, [[maybe_unused]] SparseIterator &si) {
-    const auto pov_activate = [&](std::span<const int16_t, L1_SIZE> acc, int output_offset) {
+    const auto pov_activate = [&](std::span<const int16_t, L1_SIZE> psq_acc,
+                                  std::span<const int16_t, L1_SIZE> threats_acc, int output_offset) {
 #if USE_SIMD
         using namespace simd;
 
@@ -44,15 +46,31 @@ void activate_ft(std::span<const int16_t, L1_SIZE> stm_acc, std::span<const int1
         vepi16 one = set_i16(QA);
 
         for (size_t idx = 0; idx < PAIR_COUNT; idx += 4 * CHUNK_SIZE_16BIT) {
-            vepi16 i0_left = clamp_i16(load_i16(&acc[idx + CHUNK_SIZE_16BIT * 0]), zero, one);
-            vepi16 i1_left = clamp_i16(load_i16(&acc[idx + CHUNK_SIZE_16BIT * 1]), zero, one);
-            vepi16 i2_left = clamp_i16(load_i16(&acc[idx + CHUNK_SIZE_16BIT * 2]), zero, one);
-            vepi16 i3_left = clamp_i16(load_i16(&acc[idx + CHUNK_SIZE_16BIT * 3]), zero, one);
+            vepi16 i0_left = clamp_i16(add_i16(load_i16(&psq_acc[idx + CHUNK_SIZE_16BIT * 0]),
+                                               load_i16(&threats_acc[idx + CHUNK_SIZE_16BIT * 0])),
+                                       zero, one);
+            vepi16 i1_left = clamp_i16(add_i16(load_i16(&psq_acc[idx + CHUNK_SIZE_16BIT * 1]),
+                                               load_i16(&threats_acc[idx + CHUNK_SIZE_16BIT * 1])),
+                                       zero, one);
+            vepi16 i2_left = clamp_i16(add_i16(load_i16(&psq_acc[idx + CHUNK_SIZE_16BIT * 2]),
+                                               load_i16(&threats_acc[idx + CHUNK_SIZE_16BIT * 2])),
+                                       zero, one);
+            vepi16 i3_left = clamp_i16(add_i16(load_i16(&psq_acc[idx + CHUNK_SIZE_16BIT * 3]),
+                                               load_i16(&threats_acc[idx + CHUNK_SIZE_16BIT * 3])),
+                                       zero, one);
 
-            vepi16 i0_right = clamp_i16(load_i16(&acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 0]), zero, one);
-            vepi16 i1_right = clamp_i16(load_i16(&acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 1]), zero, one);
-            vepi16 i2_right = clamp_i16(load_i16(&acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 2]), zero, one);
-            vepi16 i3_right = clamp_i16(load_i16(&acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 3]), zero, one);
+            vepi16 i0_right = clamp_i16(add_i16(load_i16(&psq_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 0]),
+                                                load_i16(&threats_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 0])),
+                                        zero, one);
+            vepi16 i1_right = clamp_i16(add_i16(load_i16(&psq_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 1]),
+                                                load_i16(&threats_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 1])),
+                                        zero, one);
+            vepi16 i2_right = clamp_i16(add_i16(load_i16(&psq_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 2]),
+                                                load_i16(&threats_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 2])),
+                                        zero, one);
+            vepi16 i3_right = clamp_i16(add_i16(load_i16(&psq_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 3]),
+                                                load_i16(&threats_acc[idx + PAIR_COUNT + CHUNK_SIZE_16BIT * 3])),
+                                        zero, one);
 
             vepi16 pw0 = mulhi_i16(shiftleft_i16(i0_left, FT_SCALE_BITS), i0_right);
             vepi16 pw1 = mulhi_i16(shiftleft_i16(i1_left, FT_SCALE_BITS), i1_right);
@@ -68,8 +86,8 @@ void activate_ft(std::span<const int16_t, L1_SIZE> stm_acc, std::span<const int1
 
 #else
         for (int i = 0; i < PAIR_COUNT; ++i) {
-            int32_t i0_left = std::clamp<int16_t>(acc[i], 0, QA);
-            int32_t i0_right = std::clamp<int16_t>(acc[i + PAIR_COUNT], 0, QA);
+            int32_t i0_left = std::clamp<int16_t>(psq_acc[i] + threats_acc[i], 0, QA);
+            int32_t i0_right = std::clamp<int16_t>(psq_acc[i + PAIR_COUNT] + threats_acc[i + PAIR_COUNT], 0, QA);
 
             // simulate mulhi
             outputs[i + output_offset] = ((i0_left << FT_SCALE_BITS) * i0_right) >> 16;
@@ -77,8 +95,8 @@ void activate_ft(std::span<const int16_t, L1_SIZE> stm_acc, std::span<const int1
 #endif
     };
 
-    pov_activate(stm_acc, 0);
-    pov_activate(ntm_acc, PAIR_COUNT);
+    pov_activate(stm_psq_acc, stm_threats_acc, 0);
+    pov_activate(ntm_psq_acc, ntm_threats_acc, PAIR_COUNT);
 
 #if USE_SIMD
     using namespace simd;
@@ -300,15 +318,16 @@ void propagate_l3(int bucket, std::span<const int32_t, L3_SIZE> inputs, int32_t 
 
 } // namespace
 
-int32_t propagate(std::span<const int16_t, L1_SIZE> stm_inputs, std::span<const int16_t, L1_SIZE> ntm_inputs,
-                  const int bucket) {
+int32_t propagate(std::span<const int16_t, L1_SIZE> stm_psq_inputs, std::span<const int16_t, L1_SIZE> ntm_psq_inputs,
+                  std::span<const int16_t, L1_SIZE> stm_threats_inputs,
+                  std::span<const int16_t, L1_SIZE> ntm_threats_inputs, const int bucket) {
     alignas(64) uint8_t ft_outputs[L1_SIZE];
     alignas(64) int32_t l1_outputs[ACTUAL_L2_SIZE];
     alignas(64) int32_t l2_outputs[L3_SIZE];
     int32_t l3_output;
     SparseIterator si;
 
-    activate_ft(stm_inputs, ntm_inputs, ft_outputs, si);
+    activate_ft(stm_psq_inputs, ntm_psq_inputs, stm_threats_inputs, ntm_threats_inputs, ft_outputs, si);
     propagate_l1(bucket, ft_outputs, l1_outputs, si);
     propagate_l2(bucket, l1_outputs, l2_outputs);
     propagate_l3(bucket, l2_outputs, l3_output);

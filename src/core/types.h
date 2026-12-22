@@ -19,6 +19,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 namespace minke {
@@ -52,9 +53,10 @@ enum PieceType : uint8_t {
     ROOK,
     QUEEN,
     KING,
-    NONE,
+    PIECE_TYPE_NONE,
     PIECE_TYPE_NB
 };
+constexpr size_t PIECE_TYPE_COUNT = PIECE_TYPE_NONE;
 
 enum Piece : uint8_t {
     WHITE_PAWN,
@@ -71,9 +73,10 @@ enum Piece : uint8_t {
     BLACK_QUEEN,
     BLACK_KING,
 
-    EMPTY,
+    PIECE_NONE,
     PIECE_NB
 };
+constexpr size_t PIECE_COUNT = PIECE_NONE;
 
 enum CastlingRights : uint8_t {
     NO_CASTLING,
@@ -179,24 +182,5 @@ inline static bool is_mate(const ScoreType score) { return score > MATE_FOUND; }
 inline static bool is_mated(const ScoreType score) { return score < -MATE_FOUND; }
 
 inline static bool is_decisive(const ScoreType score) { return is_mate(score) || is_mated(score); }
-
-struct PieceSquare {
-    Piece piece;
-    Square sq;
-
-    inline PieceSquare() : piece(EMPTY), sq(NO_SQ) {}
-    inline PieceSquare(Piece _piece, Square _sq) : piece(_piece), sq(_sq) {}
-};
-
-enum DirtyPieceType : uint8_t {
-    ADD_SUB,
-    ADD_SUB2,
-    ADD2_SUB2,
-};
-
-struct DirtyPiece {
-    PieceSquare add0, add1, sub0, sub1;
-    DirtyPieceType move_type;
-};
 
 } // namespace minke

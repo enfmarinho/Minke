@@ -35,7 +35,8 @@ namespace minke::nnue {
 inline std::array<size_t, nnue::PAIR_COUNT> activation_table;
 #endif
 
-int32_t propagate(std::span<const int16_t, L1_SIZE> stm_inputs, std::span<const int16_t, L1_SIZE> ntm_inputs,
-                  const int bucket);
+int32_t propagate(std::span<const int16_t, L1_SIZE> stm_psq_inputs, std::span<const int16_t, L1_SIZE> ntm_psq_inputs,
+                  std::span<const int16_t, L1_SIZE> stm_threats_inputs,
+                  std::span<const int16_t, L1_SIZE> ntm_threats_inputs, const int bucket);
 
 } // namespace minke::nnue

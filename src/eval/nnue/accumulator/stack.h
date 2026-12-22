@@ -29,14 +29,18 @@ namespace minke::nnue::accumulator {
 
 class Stack {
   public:
-    void refresh(const Position &pos);
+    Stack() = default; // TODO: resize stack at build time to `MAX_SEARCH_DEPTH`
+    ~Stack() = default;
+    void reset(const Position &pos);
 
     void pop();
-    void push(DirtyPiece dp, Square white_king_sq, Square black_king_sq);
+    BoardObserver push();
     const State &update_top(const Position &pos);
 
   private:
     void update_pov(const Position &pos, Color pov);
+    void update_psq_pov(const Position &pos, Color pov);
+    void update_threats_pov(const Position &pos, Color pov);
 
     std::vector<State> m_stack;
     FinnyTable m_finny_table;

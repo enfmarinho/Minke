@@ -84,12 +84,12 @@ void Engine::prepare_search() {
 
 void Engine::prepare_search(const Position &pos) {
     m_main_thread_data->position = pos;
-    m_main_thread_data->acc_stack.refresh(pos);
+    m_main_thread_data->acc_stack.reset(pos);
     m_main_thread_data->init();
 
     for (auto &td : m_threads_data) {
         td.position = pos;
-        td.acc_stack.refresh(pos);
+        td.acc_stack.reset(pos);
         td.init();
     }
 }

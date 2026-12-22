@@ -45,7 +45,7 @@ class History {
         const Square to = move.to();
         const PieceType moved_pt = get_piece_type(position.piece_at(move.from()));
         PieceType captured_pt = get_piece_type(position.piece_at(to));
-        if (captured_pt == NONE)
+        if (captured_pt == PIECE_TYPE_NONE)
             captured_pt = PAWN;
         return m_noisy_history[position.stm()][moved_pt][to][captured_pt][position.is_threatened(to)].value;
     }

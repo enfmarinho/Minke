@@ -1,0 +1,331 @@
+/*
+ *  Minke is a UCI chess engine
+ *  Copyright (C) 2026 Eduardo Marinho <eduardomarinho@pm.me>
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "eval/nnue/accumulator/threats.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+
+#include "core/attacks.h"
+#include "core/bitboard.h"
+#include "core/types.h"
+#include "eval/nnue/arch.h"
+#include "utils/utils.h"
+
+namespace minke::nnue::accumulator {
+namespace {
+
+constexpr std::array<std::array<int, PIECE_TYPE_COUNT>, PIECE_TYPE_COUNT> THREATS_TARGET_MAP = {{
+    // clang-format off
+    { 0,  1, -1,  2, -1, -1},
+    { 0,  1,  2,  3,  4, -1},
+    { 0,  1,  2,  3, -1, -1},
+    { 0,  1,  2,  3, -1, -1},
+    { 0,  1,  2,  3,  4, -1},
+    {-1, -1, -1, -1, -1, -1},
+    // clang-format on
+}};
+
+constexpr std::array PIECE_TARGET_COUNT = [] {
+    std::array<int32_t, PIECE_TYPE_COUNT> counts{};
+    for (size_t attacker = 0; attacker < PIECE_TYPE_COUNT; ++attacker) {
+        int count = 0;
+        for (size_t victim = 0; victim < PIECE_TYPE_COUNT; ++victim) {
+            if (THREATS_TARGET_MAP[attacker][victim] >= 0) {
+                ++count;
+            }
+
+            counts[attacker] = 2 * count;
+        }
+    }
+    return counts;
+}();
+
+constexpr std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ> gen_piece_target_indices(Piece p) {
+    std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ> idxs;
+
+    for (int from_idx = 0; from_idx <= h8; ++from_idx) {
+        const Square from = static_cast<Square>(from_idx);
+        const Bitboard pseudo_attacks = attacks::piece_attack(p, from);
+
+        for (int to_idx = 0; to_idx <= h8; ++to_idx) {
+            const Square to = static_cast<Square>(to_idx);
+            const Bitboard mask = pseudo_attacks & ((1ULL << to) - 1);
+            idxs[from_idx][to_idx] = mask.popcount();
+        }
+    }
+
+    return idxs;
+}
+
+std::array PIECE_TARGET_INDICES = [] {
+    std::array<std::array<std::array<uint8_t, Square::NO_SQ>, Square::NO_SQ>, PIECE_COUNT> idxs;
+
+    idxs[WHITE_PAWN] = gen_piece_target_indices(WHITE_PAWN);
+    idxs[BLACK_PAWN] = gen_piece_target_indices(BLACK_PAWN);
+
+    for (int pi = KNIGHT; pi <= KING; ++pi) {
+        PieceType p = static_cast<PieceType>(pi);
+
+        Piece white_p = get_piece(p, WHITE);
+        idxs[white_p] = gen_piece_target_indices(white_p);
+
+        Piece black_p = get_piece(p, BLACK);
+        idxs[black_p] = gen_piece_target_indices(black_p);
+    }
+
+    return idxs;
+}();
+
+std::array PIECE_SPAN = [] {
+    std::array<int, PIECE_COUNT> piece_span;
+
+    auto span_of = [](Piece p) -> size_t {
+        size_t span = 0;
+        const PieceType pt = get_piece_type(p);
+        for (int sqi = a1; sqi <= h8; ++sqi) {
+            const Square sq = static_cast<Square>(sqi);
+            if (pt == PAWN) {
+                const int rank = get_rank(sq);
+                if (rank == 0 || rank == 7) {
+                    continue;
+                }
+            }
+            span += attacks::piece_attack(p, sq).popcount();
+        }
+        return span;
+    };
+
+    for (int pt_i = PAWN; pt_i <= KING; ++pt_i) {
+        const PieceType pt = static_cast<PieceType>(pt_i);
+        const Piece white_p = get_piece(pt, WHITE);
+        const Piece black_p = get_piece(pt, BLACK);
+        piece_span[white_p] = span_of(white_p);
+        piece_span[black_p] = span_of(black_p);
+    }
+
+    return piece_span;
+}();
+
+std::array BASE_START = [] {
+    std::array<int, PIECE_COUNT> base_start;
+
+    int count = 0;
+    for (int piece_i = WHITE_PAWN; piece_i <= BLACK_KING; ++piece_i) {
+        base_start[piece_i] = count;
+        count += PIECE_TARGET_COUNT[get_piece_type(static_cast<Piece>(piece_i))] * PIECE_SPAN[piece_i];
+    }
+
+    return base_start;
+}();
+
+std::array THREAT_OFFSETS = []() {
+    std::array<std::array<int, Square::NO_SQ>, PIECE_COUNT> offsets{};
+
+    auto fill = [&offsets](Piece p) {
+        int count = 0;
+        for (int sqi = a1; sqi <= h8; ++sqi) {
+            const Square sq = static_cast<Square>(sqi);
+            offsets[p][sq] = count;
+            const PieceType pt = get_piece_type(p);
+            if (pt == PAWN) {
+                const int rank = get_rank(sq);
+                if (rank == 0 || rank == 7) {
+                    continue;
+                }
+            }
+            count += attacks::piece_attack(p, sq).popcount();
+        }
+    };
+
+    for (int pt_i = PAWN; pt_i <= KING; ++pt_i) {
+        const PieceType pt = static_cast<PieceType>(pt_i);
+        fill(get_piece(pt, WHITE));
+        fill(get_piece(pt, BLACK));
+    }
+
+    return offsets;
+}();
+
+std::array THREAT_PAIR_BASE = []() {
+    std::array<std::array<std::array<int, 2>, PIECE_COUNT>, PIECE_COUNT> bases{};
+
+    for (int attacker_i = WHITE_PAWN; attacker_i <= BLACK_KING; ++attacker_i) {
+        const Piece attacker = static_cast<Piece>(attacker_i);
+        const PieceType attacker_pt = get_piece_type(attacker);
+
+        for (int victim_i = WHITE_PAWN; victim_i <= BLACK_KING; ++victim_i) {
+            const Piece victim = static_cast<Piece>(victim_i);
+            const PieceType victim_pt = get_piece_type(victim);
+
+            const int map = THREATS_TARGET_MAP[attacker_pt][victim_pt];
+            const bool enemy = get_color(attacker) != get_color(victim);
+            const bool excluded = map < 0;
+            const bool semi_excluded = attacker_pt == victim_pt && (enemy || attacker_pt != PAWN);
+
+            const int slot = get_color(victim) * (PIECE_TARGET_COUNT[attacker_pt] / 2) + map;
+            int base = BASE_START[attacker] + slot * PIECE_SPAN[attacker];
+            bases[attacker][victim][0] = excluded ? THREAT_INDEX_NONE : base;
+            bases[attacker][victim][1] = (excluded || semi_excluded) ? THREAT_INDEX_NONE : base;
+        }
+    }
+
+    return bases;
+}();
+
+bool keep_same_type(const ThreatDelta delta, Color pov, Square king_sq) {
+    const PieceType attacker_pt = get_piece_type(delta.attacker);
+    const PieceType victim_pt = get_piece_type(delta.victim);
+    if (attacker_pt != victim_pt) {
+        return true;
+    }
+
+    const bool friendly_pawns = attacker_pt == PAWN && get_color(delta.attacker) == get_color(delta.victim);
+    if (friendly_pawns) {
+        return true;
+    }
+
+    int from = delta.from;
+    int to = delta.to;
+    if (pov == BLACK) {
+        from ^= 56;
+        to ^= 56;
+    }
+    if (should_flip(king_sq)) {
+        from ^= 7;
+        to ^= 7;
+    }
+    return from > to;
+}
+
+} // namespace
+
+size_t Threats::feature_idx(const ThreatDelta delta, const Color pov, const Square king_sq) {
+    int attacker = delta.attacker;
+    int victim = delta.victim;
+    int from = delta.from;
+    int to = delta.to;
+    if (pov == BLACK) {
+        // flip color
+        attacker += (attacker < COLOR_OFFSET ? COLOR_OFFSET : -COLOR_OFFSET);
+        victim += (victim < COLOR_OFFSET ? COLOR_OFFSET : -COLOR_OFFSET);
+
+        // flip rank
+        from ^= 56;
+        to ^= 56;
+    }
+    if (should_flip(king_sq)) {
+        // flip file
+        from ^= 7;
+        to ^= 7;
+    }
+
+    const bool forward = from < to;
+    const int idx = THREAT_PAIR_BASE[attacker][victim][forward] //
+                    + THREAT_OFFSETS[attacker][from]            //
+                    + PIECE_TARGET_INDICES[attacker][from][to];
+    return idx * L1_SIZE;
+}
+
+bool Threats::valid_target(const Piece attacker, const Piece victim) {
+    return THREATS_TARGET_MAP[get_piece_type(attacker)][get_piece_type(victim)] >= 0;
+}
+
+Threats::Threats() {
+    // don't initialize array
+}
+
+Threats::Threats(const Position &pos, Color c) {
+    reset();
+
+    const Bitboard occ = pos.occ_bb();
+    const Square king_sq = pos.king_sq(c);
+
+    Bitboard pieces = occ;
+    while (pieces) {
+        const Square from = pieces.poplsb();
+        const Piece attacker = pos.piece_at(from);
+        const PieceType pt = get_piece_type(attacker);
+        if (pt == KING) {
+            continue;
+        }
+
+        const Bitboard attacks = attacks::piece_attack(attacker, from, occ);
+
+        Bitboard victims = attacks & occ;
+        victims.unset_sq(from);
+        while (victims) {
+            const Square to = victims.poplsb();
+            const Piece victim = pos.piece_at(to);
+            const ThreatDelta delta{attacker, from, victim, to};
+            if (!valid_target(attacker, victim) || !keep_same_type(delta, c, king_sq)) {
+                continue;
+            }
+
+            const size_t idx = feature_idx(delta, c, king_sq);
+            for (int i = 0; i < L1_SIZE; ++i) {
+                m_neurons[i] += network.ft_threat_weights[idx + i];
+            }
+        }
+    }
+}
+
+void Threats::apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
+                    const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq) {
+    m_neurons = prev.m_neurons;
+
+    StaticVector<size_t, MAX_THREATS_FEATURES> add_idxs;
+    StaticVector<size_t, MAX_THREATS_FEATURES> sub_idxs;
+
+    for (const ThreatDelta &add : adds) {
+        if (keep_same_type(add, pov, king_sq)) {
+            add_idxs.push(feature_idx(add, pov, king_sq));
+        }
+    }
+    for (const ThreatDelta &sub : subs) {
+        if (keep_same_type(sub, pov, king_sq)) {
+            sub_idxs.push(feature_idx(sub, pov, king_sq));
+        }
+    }
+
+    const size_t fused_updates = std::min(add_idxs.size(), sub_idxs.size());
+    for (size_t k = 0; k < fused_updates; ++k) {
+        const size_t add_idx = add_idxs[k];
+        const size_t sub_idx = sub_idxs[k];
+        for (int i = 0; i < L1_SIZE; ++i) {
+            m_neurons[i] += network.ft_threat_weights[add_idx + i] - network.ft_threat_weights[sub_idx + i];
+        }
+    }
+    for (size_t k = fused_updates; k < add_idxs.size(); ++k) {
+        const size_t add_idx = add_idxs[k];
+        for (int i = 0; i < L1_SIZE; ++i) {
+            m_neurons[i] += network.ft_threat_weights[add_idx + i];
+        }
+    }
+    for (size_t k = fused_updates; k < sub_idxs.size(); ++k) {
+        const size_t sub_idx = sub_idxs[k];
+        for (int i = 0; i < L1_SIZE; ++i) {
+            m_neurons[i] -= network.ft_threat_weights[sub_idx + i];
+        }
+    }
+}
+
+bool operator==(const Threats &lhs, const Threats &rhs) { return lhs.m_neurons == rhs.m_neurons; }
+
+} // namespace minke::nnue::accumulator

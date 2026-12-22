@@ -51,7 +51,7 @@ void init() {
                     }
 
                     Move move = Move(sq0, sq1, REGULAR);
-                    HashType key = zobrist::piece_square_key({piece, sq0}) ^ zobrist::piece_square_key({piece, sq1}) ^
+                    HashType key = zobrist::piece_square_key(piece, sq0) ^ zobrist::piece_square_key(piece, sq1) ^
                                    zobrist::color_key();
 
                     size_t slot = h1(key);

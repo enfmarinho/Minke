@@ -86,8 +86,8 @@ This will generate the executable called minke
     - Black non-pawn Correction
     - Continuation Correction
 ### Evaluation
-- Quantized NNUE (Easily Updatable Neural Network)
-    - Net architecture: (768x16hm->1280pw)x2->(16x2->32->1)x8
+- Quantized NNUE (Efficiently Updatable Neural Network)
+    - Net architecture: ((768x16+60144)hm->512pw)x2->(32x2->32->1)x8
     - Trained exclusively on self-generated data from a random initialization
 
 *Note: this list is not exhaustive*

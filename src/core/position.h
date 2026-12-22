@@ -49,7 +49,7 @@ struct BoardState {
     void reset() {
         checkers = 0;
         pins = 0;
-        captured = EMPTY;
+        captured = PIECE_NONE;
         fifty_move_ply = 0;
         ply_from_null = 0;
         castling_rights = NO_CASTLING;
@@ -70,13 +70,15 @@ class Position {
     Position() = default;
     ~Position() = default;
 
-    bool set_fen(const std::string &fen);
+    bool set_fen(const std::string& fen);
     std::string get_fen() const;
 
     void reset();
     inline void chess960(bool c) { m_chess960 = c; }
 
-    DirtyPiece make_move(Move move);
+    void make_move(Move move);
+    template <typename BoardObserver>
+    void make_move(Move move, BoardObserver observer);
     void unmake_move(Move move);
 
     void make_null_move();
@@ -156,14 +158,34 @@ class Position {
     std::pair<Square, Square> castling_to_sqs(Square king_from, Square rook_from) const;
 
   private:
-    void add_piece(PieceSquare ps);
-    void remove_piece(PieceSquare ps);
+    struct NullBoardObserver {
+        void on_king_being_moved(Square from, Square to, Color c) {}
+        void on_piece_add(const Position& pos, Piece piece, Square sq) {}
+        void on_piece_remove(const Position& pos, Piece piece, Square sq) {}
+        void on_piece_move(const Position& pos, Piece piece, Square from, Square to) {}
+        void on_piece_mutate(const Position& pos, Piece old_piece, Piece new_piece, Square sq) {}
+        void on_piece_promotion(const Position& pos, Piece old_piece, Piece new_piece, Square from, Square to) {}
 
-    DirtyPiece make_regular(Move move);
-    DirtyPiece make_capture(Move move);
-    DirtyPiece make_castle(Move move);
-    DirtyPiece make_promotion(Move move);
-    DirtyPiece make_en_passant(Move move);
+        void finalize(Square white_king_sq, Square black_king_sq) {}
+    };
+
+    template <bool HASH = true>
+    void add_piece(Piece p, Square sq);
+    template <bool HASH = true>
+    void remove_piece(Piece p, Square sq);
+    template <bool HASH = true>
+    void move_piece(Piece p, Square from, Square to);
+
+    template <typename BoardObserver>
+    void make_regular(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_capture(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_castle(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_promotion(Move move, BoardObserver observer);
+    template <typename BoardObserver>
+    void make_en_passant(Move move, BoardObserver observer);
 
     void update_castling_rights(Move move);
     void calculate_aux_bbs();
@@ -177,14 +199,13 @@ class Position {
     bool pawn_pseudo_legal(Square from, Square to, Move move) const;
     bool castling_pseudo_legal(Square from, Square to, PieceType moved_piece_type) const;
 
-    void hash_dirty_piece(DirtyPiece dp);
-    void hash_piece_key(PieceSquare ps);
+    void hash_piece_key(Piece p, Square sq);
     void hash_castle_key();
     void hash_ep_key();
     void hash_side_key();
 
     inline void change_side() { m_stm = static_cast<Color>(m_stm ^ 1); }
-    inline BoardState &board_state() { return m_curr_state; };
+    inline BoardState& board_state() { return m_curr_state; };
 
     Piece m_board[64];
     Bitboard m_occupancies[2];
