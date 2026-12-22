@@ -67,6 +67,10 @@ inline vepi8 add_i8(vepi8 a, vepi8 b) { return _mm512_add_epi8(a, b); }
 
 inline vepi8 sub_i8(vepi8 a, vepi8 b) { return _mm512_sub_epi8(a, b); }
 
+inline vepi16 cvt_i8_i16(const void* ptr) {
+    return _mm512_cvtepi8_epi16(_mm256_loadu_si256(static_cast<const __m256i*>(ptr)));
+}
+
 /// i16
 inline vepi16 zero_i16() { return _mm512_setzero_si512(); }
 
