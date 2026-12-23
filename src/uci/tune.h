@@ -212,14 +212,6 @@ TUNABLE_PARAM(hist_penalty_mult, 111, 0, 300, 15, 0.002)
 TUNABLE_PARAM(hist_penalty_offset, 968, 200, 1600, 70, 0.002)
 TUNABLE_PARAM(hist_penalty_max, 1285, 600, 2200, 80, 0.002)
 
-TUNABLE_PARAM(pawnhist_bonus_mult, 192, 1, 500, 25, 0.002)
-TUNABLE_PARAM(pawnhist_bonus_offset, 258, -500, 500, 50, 0.002)
-TUNABLE_PARAM(pawnhist_bonus_max, 2537, 1500, 3500, 100, 0.002)
-
-TUNABLE_PARAM(pawnhist_penalty_mult, 113, 0, 300, 15, 0.002)
-TUNABLE_PARAM(pawnhist_penalty_offset, 949, 200, 1600, 70, 0.002)
-TUNABLE_PARAM(pawnhist_penalty_max, 1247, 600, 2200, 80, 0.002)
-
 TUNABLE_PARAM(cont_bonus_mult, 246, 1, 512, 25, 0.002)
 TUNABLE_PARAM(cont_bonus_offset, 502, 300, 1000, 35, 0.002)
 TUNABLE_PARAM(cont_bonus_max, 2477, 1500, 3500, 100, 0.002)
