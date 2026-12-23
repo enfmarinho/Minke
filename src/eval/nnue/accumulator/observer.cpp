@@ -84,6 +84,33 @@ void push_threat(UpdateContext& ctx, ThreatDelta delta) {
     }
 }
 
+template <typename Board>
+void append_pawn_pairs_with(const Board& board, Color color, Square sq,
+                            StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES>& out) {
+    Bitboard partners = pawn_pair_mask(sq) & board.piece_bb(PAWN);
+    partners.unset_sq(sq);
+
+    const Bitboard white_pawns = board.piece_bb(WHITE_PAWN);
+    while (partners) {
+        const Square paired_sq = partners.poplsb();
+        const Color paired_color = (white_pawns.is_set(paired_sq) ? WHITE : BLACK);
+        out.push(PawnPairDelta{color, sq, paired_color, paired_sq});
+    }
+}
+
+template <typename Board, bool add>
+void collect_pawn_pairs(UpdateContext& ctx, const Board& board, Piece piece, Square sq) {
+    if (get_piece_type(piece) != PAWN) {
+        return;
+    }
+
+    if constexpr (add) {
+        append_pawn_pairs_with(board, get_color(piece), sq, ctx.pawn_pairs_added);
+    } else {
+        append_pawn_pairs_with(board, get_color(piece), sq, ctx.pawn_pairs_removed);
+    }
+}
+
 template <typename Board, bool add>
 void collect_incoming(UpdateContext& ctx, const Board& board, Piece piece, Square sq, Bitboard occ) {
     if (get_piece_type(piece) == KING) {
@@ -168,6 +195,7 @@ void BoardObserver::collect_change(const Position& pos, Piece piece, Square sq) 
     collect_incoming<Position, add>(m_context, pos, piece, sq, occ);
     collect_outcoming<Position, add>(m_context, pos, piece, sq, occ);
     collect_discovered<Position, !add>(m_context, pos, sq, old_occ);
+    collect_pawn_pairs<Position, add>(m_context, pos, piece, sq);
 }
 template void BoardObserver::collect_change<true>(const Position& pos, Piece piece, Square sq);
 template void BoardObserver::collect_change<false>(const Position& pos, Piece piece, Square sq);
@@ -196,6 +224,9 @@ void BoardObserver::collect_move(const Position& pos, Piece old_piece, Piece new
     // add this piece new incoming and outgoing attacks
     collect_incoming<Position, true>(m_context, pos, new_piece, to, new_occ);
     collect_outcoming<Position, true>(m_context, pos, new_piece, to, new_occ);
+
+    collect_pawn_pairs<MailboxWrapper, false>(m_context, old_board, old_piece, from);
+    collect_pawn_pairs<Position, true>(m_context, pos, new_piece, to);
 }
 
 void BoardObserver::collect_mutate(const Position& pos, Piece old_piece, Piece new_piece, Square sq) {
@@ -206,6 +237,9 @@ void BoardObserver::collect_mutate(const Position& pos, Piece old_piece, Piece n
 
     collect_incoming<Position, true>(m_context, pos, new_piece, sq, occ);
     collect_outcoming<Position, true>(m_context, pos, new_piece, sq, occ);
+
+    collect_pawn_pairs<Position, false>(m_context, pos, old_piece, sq);
+    collect_pawn_pairs<Position, true>(m_context, pos, new_piece, sq);
 }
 
 } // namespace minke::nnue::accumulator

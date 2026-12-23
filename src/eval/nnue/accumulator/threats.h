@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 #include "core/bitboard.h"
 #include "core/position.h"
@@ -29,8 +30,19 @@
 
 namespace minke::nnue::accumulator {
 
-constexpr size_t MAX_THREATS_FEATURES = 128;
 constexpr int THREAT_INDEX_NONE = -1;
+
+constexpr size_t MAX_THREATS_FEATURES = 256;
+constexpr size_t MAX_PAWN_PAIR_FEATURES = 128;
+
+struct PawnPairDelta {
+    Color color;
+    Square sq;
+    Color paired_color;
+    Square paired_sq;
+};
+
+Bitboard pawn_pair_mask(Square sq);
 
 struct ThreatDelta {
     Piece attacker;
@@ -42,6 +54,8 @@ struct ThreatDelta {
 class alignas(64) Threats {
   public:
     static size_t feature_idx(ThreatDelta delta, Color pov, Square king_sq);
+    static size_t pawn_pair_feature_idx(Color color, Square sq, Color paired_color, Square paired_sq, Color pov,
+                                        Square king_sq);
     static bool valid_target(Piece attacker, Piece victim);
 
     Threats();
@@ -53,7 +67,9 @@ class alignas(64) Threats {
     std::span<const int16_t, L1_SIZE> neurons() const { return m_neurons; }
 
     void apply(const Threats &prev, const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &adds,
-               const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs, Color pov, Square king_sq);
+               const StaticVector<ThreatDelta, MAX_THREATS_FEATURES> &subs,
+               const StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> &pawn_adds,
+               const StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> &pawn_subs, Color pov, Square king_sq);
 
     friend bool operator==(const Threats &lhs, const Threats &rhs);
 
