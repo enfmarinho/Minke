@@ -36,6 +36,8 @@ class History {
 
     void reset();
 
+    void age();
+
     void update(const ThreadData &td, Move best_move, int depth, CounterType ply, const PieceMoveList &quiets_tried,
                 const PieceMoveList &tacticals_tried);
 

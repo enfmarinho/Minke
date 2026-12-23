@@ -204,6 +204,8 @@ TUNABLE_PARAM(probcut_improving_margin, 23, -100, 100, 10, 0.002)
 FIXED_PARAM(probcut_min_depth, 5, 4, 8, 0.5, 0.002)
 
 // History Formulas Parameters
+TUNABLE_PARAM(quiet_history_age_factor, 700, 1, 1024, 50, 0.002)
+
 TUNABLE_PARAM(hist_bonus_mult, 298, 1, 500, 25, 0.002)
 TUNABLE_PARAM(hist_bonus_offset, 281, -500, 500, 50, 0.002)
 TUNABLE_PARAM(hist_bonus_max, 2391, 1500, 3500, 100, 0.002)
