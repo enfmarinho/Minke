@@ -18,8 +18,6 @@
 
 #include "search/correction.h"
 
-#include <cstring>
-
 #include "core/move.h"
 #include "core/position.h"
 #include "core/types.h"
@@ -34,8 +32,22 @@ static inline size_t cont_corr_idx(const PieceMove pmove) {
 };
 
 void CorrectionHistory::reset() {
-    m_pov_tables = {};
-    m_cont_corr = {};
+    auto clear = [](auto& arr) {
+        for (auto& e : arr) {
+            e.value.store(0, std::memory_order::relaxed);
+        }
+    };
+
+    for (auto& pov : m_pov_tables) {
+        clear(pov.pawn);
+        clear(pov.white_nonpawn);
+        clear(pov.black_nonpawn);
+        clear(pov.major_pieces);
+    }
+
+    for (auto& row : m_cont_corr) {
+        clear(row);
+    }
 }
 
 void CorrectionHistory::update(const ThreadData& td, const int depth, const int ply, const int diff) {
