@@ -59,7 +59,6 @@ struct ThreadData {
     Position position;
     nnue::accumulator::Stack acc_stack;
     History search_history;
-    CorrectionHistory correction_history;
     SearchStackEntry search_stack[MAX_SEARCH_DEPTH];
 
     int64_t nodes_searched;
@@ -133,6 +132,7 @@ class Engine {
     std::unique_ptr<ThreadData> m_main_thread_data;
     SearchLimiter m_search_limiter;
     TranspositionTable m_tt;
+    CorrectionHistory correction_history;
 
     bool m_stop{true};
     bool m_report{true};

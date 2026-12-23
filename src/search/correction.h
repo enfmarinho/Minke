@@ -19,6 +19,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 
 #include "core/types.h"
 
@@ -43,14 +44,15 @@ class CorrectionHistory {
 
   private:
     struct CorrectionEntry {
-        HistoryType value{};
+        std::atomic<HistoryType> value{};
 
         inline void update(HistoryType bonus) {
-            const int scaled_bonus = bonus - value * std::abs(bonus) / CORRHIST_MAX;
-            value = std::clamp<int>(value + scaled_bonus, -CORRHIST_MAX, CORRHIST_MAX);
+            int v = value.load(std::memory_order::relaxed);
+            const int scaled_bonus = bonus - v * std::abs(bonus) / CORRHIST_MAX;
+            value.store(std::clamp<int>(v + scaled_bonus, -CORRHIST_MAX, CORRHIST_MAX), std::memory_order::relaxed);
         }
 
-        [[nodiscard]] inline operator HistoryType() const { return value; }
+        [[nodiscard]] inline operator HistoryType() const { return value.load(std::memory_order::relaxed); }
     };
 
     struct PovTables {
