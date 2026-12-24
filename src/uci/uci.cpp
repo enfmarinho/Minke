@@ -54,20 +54,19 @@ int64_t perft(Position &position, CounterType depth, bool root) {
     movegen::all(move_list, position);
     for (ScoredMove score_move : move_list) {
         const Move move = score_move.move;
-        position.make_move(move);
+        Position copy_pos = position;
+        copy_pos.make_move(move);
 
         if (root && depth <= 1) {
             count = 1;
         } else if (is_leaf) {
             movegen::ScoredMoveList tmp;
-            movegen::all(tmp, position);
+            movegen::all(tmp, copy_pos);
             count = tmp.size();
         } else {
-            count = perft(position, depth - 1, false);
+            count = perft(copy_pos, depth - 1, false);
         }
         nodes += count;
-
-        position.unmake_move(move);
 
         if (root)
             std::cout << position.move_to_uci(move) << ": " << count << std::endl;
@@ -111,7 +110,7 @@ UciHandler::UciHandler() {
     m_pos.set_fen(START_FEN);
     m_engine.resize_tt(engine_options::HASH_DEFAULT);
     m_engine.new_game();
-    m_engine.prepare_search(m_pos);
+    m_engine.prepare_search(m_pos, {});
     m_engine.report(true);
 }
 
@@ -263,11 +262,9 @@ void UciHandler::handle_position(std::istringstream &iss) {
         return;
     }
 
+    std::vector<HashType> hashes;
     for (unsigned int index = 0; index < moves.size(); ++index) {
-        // Make sure to only save the game history for the last 100 positions, more than that is completely unnecessary
-        // Moreover, the second conditional assures that the history stacks don't overflow
-        if (moves.size() - index == 100 || m_pos.history_ply() > 100)
-            m_pos.reset_history();
+        hashes.push_back(m_pos.hash());
 
         movegen::ScoredMoveList move_list;
         movegen::all(move_list, m_pos);
@@ -279,7 +276,7 @@ void UciHandler::handle_position(std::istringstream &iss) {
             }
         }
     }
-    m_engine.prepare_search(m_pos);
+    m_engine.prepare_search(m_pos, hashes);
 }
 
 void UciHandler::handle_ucinewgame() { m_engine.new_game(); }

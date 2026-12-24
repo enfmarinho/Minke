@@ -237,7 +237,6 @@ void Position::reset() {
         m_occupancies[i] = Bitboard::EMPTY;
     }
 
-    m_history_ply = 0;
     m_curr_state.reset();
 }
 
@@ -288,8 +287,6 @@ void Position::make_move(Move move) { return make_move(move, NullBoardObserver()
 
 template <typename BoardObserver>
 void Position::make_move(const Move move, BoardObserver observer) {
-    m_history_stack[m_history_ply] = m_curr_state;
-    ++m_history_ply;
     ++m_game_clock_ply;
     ++m_curr_state.fifty_move_ply;
     ++m_curr_state.ply_from_null;
@@ -484,58 +481,7 @@ void Position::update_castling_rights(const Move move) {
     }
 }
 
-void Position::unmake_move(const Move move) {
-    assert(m_history_ply > 0); // check if there is a move to unmake
-
-    --m_game_clock_ply;
-
-    change_side();
-
-    const Square from = move.from();
-    const Square to = move.to();
-    Piece piece = piece_at(to);
-
-    if (move.is_regular()) {
-        remove_piece(piece, to);
-        add_piece(piece, from);
-    } else if (move.is_capture() && !move.is_ep()) {
-        remove_piece(piece, to);
-        add_piece(m_curr_state.captured, to);
-        if (move.is_promotion()) {
-            piece = get_piece(PAWN, m_stm);
-        }
-        add_piece(piece, from);
-    } else if (move.is_castle()) {
-        const Square king_from = from;
-        const Square rook_from = to;
-        const auto [king_to, rook_to] = castling_to_sqs(from, to);
-
-        const Piece rook = piece_at(rook_to);
-        const Piece king = piece_at(king_to);
-
-        remove_piece(king, king_to);
-        remove_piece(rook, rook_to);
-        add_piece(king, king_from);
-        add_piece(rook, rook_from);
-    } else if (move.is_promotion()) {
-        remove_piece(piece, to);
-        piece = get_piece(PAWN, m_stm);
-        add_piece(piece, from);
-    } else if (move.is_ep()) {
-        remove_piece(piece, to);
-        add_piece(piece, from);
-
-        const Square captured_square = static_cast<Square>(to - static_cast<int>(get_pawn_offset(m_stm)));
-        add_piece(m_curr_state.captured, captured_square);
-    }
-
-    m_curr_state = m_history_stack[--m_history_ply];
-}
-
 void Position::make_null_move() {
-    m_history_stack[m_history_ply] = m_curr_state;
-    ++m_history_ply;
-
     m_curr_state.ply_from_null = 0;
     m_curr_state.captured = PIECE_NONE;
     ++m_curr_state.fifty_move_ply;
@@ -547,13 +493,6 @@ void Position::make_null_move() {
     hash_side_key();
     change_side();
     calculate_aux_bbs();
-}
-
-void Position::unmake_null_move() {
-    --m_history_ply;
-    m_curr_state = m_history_stack[m_history_ply];
-    --m_game_clock_ply;
-    change_side();
 }
 
 HashType Position::estimated_key_after(const Move move) const {
@@ -845,13 +784,13 @@ bool Position::castling_pseudo_legal(const Square from, const Square to, const P
            && !(king_crossing & threats_bb()); // no passing square is attacked
 }
 
-bool Position::has_upcoming_repetition(const int ply) const {
+bool Position::has_upcoming_repetition(const int ply, std::vector<HashType> position_hashes) const {
     int end = std::min(board_state().fifty_move_ply, board_state().ply_from_null);
 
     if (end < 3)
         return false;
 
-    const auto prev_key = [&](int offset) { return m_history_stack[m_history_ply - offset].position_hash; };
+    const auto prev_key = [&](int offset) { return position_hashes[position_hashes.size() - offset]; };
 
     const Bitboard occ = occ_bb();
     const HashType position_key = hash();
@@ -1008,7 +947,7 @@ bool Position::repetition(const std::span<HashType> &position_hashes) const {
     const HashType position_hash = hash();
     for (int index = 4; index <= distance; index += 2)
         if (position_hashes[size - index] == position_hash) {
-            if (index < m_history_ply) // 2-fold repetition within the search tree, this avoids cycles
+            if (index < position_hashes.size()) // 2-fold repetition within the search tree, this avoids cycles
                 return true;
 
             counter++;

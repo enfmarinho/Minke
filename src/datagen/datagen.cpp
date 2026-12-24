@@ -93,7 +93,6 @@ void Worker::play_game() {
     verification_sl.depth = VERIFICATION_MAX_DEPTH;
     verification_sl.optimum_node = VERIFICATION_SOFT_NODE_LIMIT;
     verification_sl.maximum_node = VERIFICATION_HARD_NODE_LIMIT;
-    m_engine.prepare_search();
     m_engine.limit_search(verification_sl);
 
     auto [_, verification_score] = m_engine.search(m_pos);
@@ -192,8 +191,12 @@ void Worker::init_pos_randomly() {
 
     m_pos.set_fen(random_startpos());
 
-    // apply `move_count` random moves to opening. If not reached `move_count` and there is no legal moves restart
     const int move_count = 8 + (m_prng.rand<uint32_t>() % 5);
+
+    std::vector<HashType> hashes;
+    hashes.reserve(move_count);
+
+    // apply `move_count` random moves to opening. If not reached `move_count` and there is no legal moves restart
     for (int i = 0; i < move_count; ++i) {
         movegen::ScoredMoveList move_list;
         movegen::all(move_list, m_pos);
@@ -204,13 +207,14 @@ void Worker::init_pos_randomly() {
         } else {
             // apply random move
             const Move move = move_list[m_prng.rand<size_t>() % move_list.size()].move;
-            m_pos.make_move(move); // TODO
+            hashes.push_back(m_pos.hash());
+            m_pos.make_move(move);
         }
     }
 
     // initialize engine for search
-    m_engine.main_td().acc_stack.reset(m_pos);
     m_engine.new_game();
+    m_engine.prepare_search(m_pos, hashes);
     m_games.reset(m_pos);
 }
 

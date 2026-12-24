@@ -95,7 +95,7 @@ class Engine {
 
     void new_game();
     void prepare_search();
-    void prepare_search(const Position &pos);
+    void prepare_search(const Position &pos, const std::vector<HashType> &hashes);
     inline void limit_search(const SearchLimits &sl) { m_search_limiter.init(sl); }
 
     std::pair<Move, ScoreType> search(Position &position);

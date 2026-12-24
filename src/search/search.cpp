@@ -86,13 +86,20 @@ void Engine::prepare_search() {
     }
 }
 
-void Engine::prepare_search(const Position &pos) {
+void Engine::prepare_search(const Position &pos, const std::vector<HashType> &hashes) {
     m_main_thread_data->acc_stack.reset(pos);
     m_main_thread_data->init();
+    // TODO move to c++23
+    for (int h : hashes) {
+        m_main_thread_data->position_hashes.push_back(h);
+    }
 
     for (auto &td : m_threads_data) {
         td.acc_stack.reset(pos);
         td.init();
+        for (int h : hashes) {
+            td.position_hashes.push_back(h);
+        }
     }
 }
 
@@ -264,7 +271,7 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
             return position.in_check() ? 0 : eval::evaluate(td, position);
 
         // Upcoming repetition detection
-        if (alpha < 0 && position.has_upcoming_repetition(ply)) {
+        if (alpha < 0 && position.has_upcoming_repetition(ply, td.position_hashes)) {
             if (!in_check) {
                 const ScoreType raw_eval = eval::evaluate(td, position);
                 const HistoryType correction = correction_history.correction(td, position, ply);
@@ -715,7 +722,7 @@ ScoreType Engine::quiescence(ThreadData &td, Position &position, ScoreType alpha
     const bool in_check = position.in_check();
 
     // Upcoming repetition detection
-    if (alpha < 0 && position.has_upcoming_repetition(ply)) {
+    if (alpha < 0 && position.has_upcoming_repetition(ply, td.position_hashes)) {
         if (!in_check) {
             const ScoreType raw_eval = eval::evaluate(td, position);
             const HistoryType correction = correction_history.correction(td, position, ply);
@@ -797,6 +804,8 @@ ScoreType Engine::quiescence(ThreadData &td, Position &position, ScoreType alpha
 
         ++moves_searched;
         const ScoreType score = -quiescence(td, copy_pos, -beta, -alpha, ply + 1);
+
+        unmake_move(td);
 
         if (score > best_score) {
             best_score = score;

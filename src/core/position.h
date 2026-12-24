@@ -80,10 +80,8 @@ class Position {
     void make_move(Move move);
     template <typename BoardObserver>
     void make_move(Move move, BoardObserver observer);
-    void unmake_move(Move move);
 
     void make_null_move();
-    void unmake_null_move();
 
     /// only meant for TT prefetching since it ignores castling rights changes, promotions and ep sqs
     HashType estimated_key_after(Move move) const;
@@ -100,7 +98,7 @@ class Position {
     inline bool has_non_pawns() const {
         return piece_bb(KNIGHT) || piece_bb(BISHOP) || piece_bb(ROOK) || piece_bb(QUEEN);
     }
-    bool has_upcoming_repetition(int ply) const;
+    bool has_upcoming_repetition(int ply, std::vector<HashType> position_hashes) const;
     inline bool is_draw(const std::span<HashType>& position_hashes) const {
         return insufficient_material() || repetition(position_hashes) || is_fifty_move_draw();
     }
@@ -142,22 +140,10 @@ class Position {
     }
     inline int piece_count() const { return occ_bb().popcount(); }
     inline Piece piece_at(Square sq) const { return m_board[sq]; }
-    inline int history_ply() const { return m_history_ply; }
     inline BoardState board_state() const { return m_curr_state; };
     inline Bitboard checkers_bb() const { return m_curr_state.checkers; }
     inline Bitboard pins_bb() const { return m_curr_state.pins; }
     inline Bitboard castle_rooks_bb() const { return m_curr_state.castle_rooks; }
-    inline void reset_history() { m_history_ply = 0; }
-
-    // if there is more that 100 positions in the game history stacks, clean up the first ones by shift the array
-    void update_game_history() {
-        if (m_history_ply <= 100) // nothing to do
-            return;
-
-        memmove(m_history_stack, m_history_stack + m_history_ply - 100, sizeof(BoardState) * 100);
-
-        m_history_ply = 100;
-    }
 
     std::pair<Square, Square> castling_to_sqs(Square king_from, Square rook_from) const;
 
@@ -218,9 +204,7 @@ class Position {
     Color m_stm;
     int m_game_clock_ply;
 
-    int m_history_ply;
     BoardState m_curr_state;
-    BoardState m_history_stack[MAX_PLY];
 
     bool m_chess960{false};
 };

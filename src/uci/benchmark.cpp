@@ -105,7 +105,7 @@ void run(const int bench_depth) {
             continue;
         }
         engine.new_game();
-        engine.prepare_search(pos);
+        engine.prepare_search(pos, {});
 
         SearchLimits sl;
         sl.depth = bench_depth;
