@@ -42,6 +42,7 @@
 #include "datagen/book.h"
 #include "datagen/packed_position.h"
 #include "datagen/viriformat.h"
+#include "eval/wdl.h"
 #include "search/search.h"
 #include "search/search_limiter.h"
 #include "utils/random.h"
@@ -130,7 +131,7 @@ void Worker::play_game() {
         if (m_engine.position().stm() == BLACK) {
             score *= -1;
         }
-        const ScoreType normalized_score = normalize_score(score);
+        const ScoreType normalized_score = normalize_score(score, m_engine.position().piece_count());
 
         if (std::abs(score) >= MATE_FOUND) {
             result = score > 0 ? WIN : LOSS;

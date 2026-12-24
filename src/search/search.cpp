@@ -32,6 +32,7 @@
 #include "core/types.h"
 #include "core/zobrist.h"
 #include "eval/eval.h"
+#include "eval/wdl.h"
 #include "search/movepicker.h"
 #include "search/tt.h"
 #include "uci/tune.h"
@@ -908,7 +909,7 @@ void Engine::report_search_info(const Position &pos, const CounterType depth, co
     if (is_decisive(eval)) {
         std::cout << " score mate " << (eval < 0 ? "-" : "") << (MATE_SCORE - std::abs(eval) + 1) / 2;
     } else {
-        std::cout << " score cp " << normalize_score(eval);
+        std::cout << " score cp " << normalize_score(eval, pos.piece_count());
     }
 
     const size_t nodes = nodes_searched();
