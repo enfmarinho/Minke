@@ -109,7 +109,7 @@ class Engine {
 
     void report(bool r) { m_report = r; }
 
-    inline ScoreType static_eval() { return eval::evaluate(*m_main_thread_data); }
+    inline ScoreType static_eval(Position &position) { return eval::evaluate(*m_main_thread_data, position); }
     size_t nodes_searched() const;
 
     ThreadData &main_td() { return *m_main_thread_data; }

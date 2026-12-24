@@ -27,7 +27,7 @@ class Position;
 
 namespace eval {
 
-ScoreType evaluate(ThreadData& td);
+ScoreType evaluate(ThreadData& td, Position& position);
 
 ScoreType evaluate(const Position& pos, const nnue::accumulator::State& acc_state);
 

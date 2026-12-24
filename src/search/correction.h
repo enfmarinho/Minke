@@ -21,6 +21,7 @@
 #include <array>
 #include <atomic>
 
+#include "core/position.h"
 #include "core/types.h"
 
 namespace minke {
@@ -38,9 +39,9 @@ class CorrectionHistory {
 
     void reset();
 
-    void update(const ThreadData& td, int depth, int ply, int diff);
+    void update(const ThreadData& td, Position& pos, int depth, int ply, int diff);
 
-    HistoryType correction(const ThreadData& td, int ply) const;
+    HistoryType correction(const ThreadData& td, Position& pos, int ply) const;
 
   private:
     struct CorrectionEntry {

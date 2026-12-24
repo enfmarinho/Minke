@@ -112,7 +112,7 @@ void run(const int bench_depth) {
         engine.limit_search(sl);
 
         TimeType start_time = now();
-        engine.search();
+        engine.search(pos);
         total_time += now() - start_time;
 
         nodes_searched += engine.nodes_searched();

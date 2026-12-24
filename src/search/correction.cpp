@@ -50,15 +50,16 @@ void CorrectionHistory::reset() {
     }
 }
 
-void CorrectionHistory::update(const ThreadData& td, const int depth, const int ply, const int diff) {
+void CorrectionHistory::update(const ThreadData& td, Position& position, const int depth, const int ply,
+                               const int diff) {
     const HistoryType bonus = std::clamp(diff * depth / 8, -CORRHIST_MAX / 4, CORRHIST_MAX / 4);
 
-    PovTables& tables = m_pov_tables[td.position.stm()];
+    PovTables& tables = m_pov_tables[position.stm()];
 
-    tables.pawn[td.position.pawn_hash() % CORRHIST_SIZE].update(bonus);
-    tables.white_nonpawn[td.position.white_nonpawn_hash() % CORRHIST_SIZE].update(bonus);
-    tables.black_nonpawn[td.position.black_nonpawn_hash() % CORRHIST_SIZE].update(bonus);
-    tables.major_pieces[td.position.major_pieces_hash() % CORRHIST_SIZE].update(bonus);
+    tables.pawn[position.pawn_hash() % CORRHIST_SIZE].update(bonus);
+    tables.white_nonpawn[position.white_nonpawn_hash() % CORRHIST_SIZE].update(bonus);
+    tables.black_nonpawn[position.black_nonpawn_hash() % CORRHIST_SIZE].update(bonus);
+    tables.major_pieces[position.major_pieces_hash() % CORRHIST_SIZE].update(bonus);
 
     auto update_cont = [&](int offset) {
         if (ply >= offset + 1) {
@@ -75,13 +76,13 @@ void CorrectionHistory::update(const ThreadData& td, const int depth, const int 
     update_cont(4);
 }
 
-HistoryType CorrectionHistory::correction(const ThreadData& td, const int ply) const {
-    const PovTables& tables = m_pov_tables[td.position.stm()];
+HistoryType CorrectionHistory::correction(const ThreadData& td, Position& position, const int ply) const {
+    const PovTables& tables = m_pov_tables[position.stm()];
 
-    int adjustment = pawn_corr_factor() * tables.pawn[td.position.pawn_hash() % CORRHIST_SIZE];
-    adjustment += nonpawn_corr_factor() * tables.white_nonpawn[td.position.white_nonpawn_hash() % CORRHIST_SIZE];
-    adjustment += nonpawn_corr_factor() * tables.black_nonpawn[td.position.black_nonpawn_hash() % CORRHIST_SIZE];
-    adjustment += major_pieces_corr_factor() * tables.major_pieces[td.position.major_pieces_hash() % CORRHIST_SIZE];
+    int adjustment = pawn_corr_factor() * tables.pawn[position.pawn_hash() % CORRHIST_SIZE];
+    adjustment += nonpawn_corr_factor() * tables.white_nonpawn[position.white_nonpawn_hash() % CORRHIST_SIZE];
+    adjustment += nonpawn_corr_factor() * tables.black_nonpawn[position.black_nonpawn_hash() % CORRHIST_SIZE];
+    adjustment += major_pieces_corr_factor() * tables.major_pieces[position.major_pieces_hash() % CORRHIST_SIZE];
 
     auto adjust_cont = [&](int offset, int factor) {
         if (ply >= offset + 1) {

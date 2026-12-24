@@ -96,7 +96,7 @@ void Worker::play_game() {
     m_engine.prepare_search();
     m_engine.limit_search(verification_sl);
 
-    auto [_, verification_score] = m_engine.search();
+    auto [_, verification_score] = m_engine.search(m_pos);
     if (std::abs(verification_score) > VERIFICATION_MAX_SCORE) {
         return;
     }
@@ -116,18 +116,18 @@ void Worker::play_game() {
         m_engine.prepare_search();
         m_engine.limit_search(sl);
 
-        auto [move, score] = m_engine.search();
+        auto [move, score] = m_engine.search(m_pos);
 
         if (!move) {
-            if (m_engine.position().in_check())
-                result = m_engine.position().stm() == WHITE ? LOSS : WIN;
+            if (m_pos.in_check())
+                result = m_pos.stm() == WHITE ? LOSS : WIN;
             else
                 result = DRAW;
 
             break;
         }
 
-        if (m_engine.position().stm() == BLACK) {
+        if (m_pos.stm() == BLACK) {
             score *= -1;
         }
 
@@ -140,8 +140,7 @@ void Worker::play_game() {
                 ++win_count;
                 draw_count = 0;
                 loss_count = 0;
-            } else if (std::abs(normalized_score) < DRAW_ADJ_SCORE &&
-                       m_engine.position().game_ply() >= DRAW_ADJ_MIN_PLY) {
+            } else if (std::abs(normalized_score) < DRAW_ADJ_SCORE && m_pos.game_ply() >= DRAW_ADJ_MIN_PLY) {
                 win_count = 0;
                 ++draw_count;
                 loss_count = 0;
@@ -164,7 +163,7 @@ void Worker::play_game() {
             }
         }
 
-        if (m_engine.position().is_draw(m_engine.main_td().position_hashes)) {
+        if (m_pos.is_draw(m_engine.main_td().position_hashes)) {
             result = DRAW;
             score = 0;
         }
@@ -175,8 +174,7 @@ void Worker::play_game() {
         if (result != NO_RESULT)
             break;
 
-        make_move(m_engine.main_td(), move);
-        m_engine.position().update_game_history();
+        m_pos = make_move(m_engine.main_td(), m_pos, move);
     }
 
     if (result != NO_RESULT && !stopped()) {
@@ -192,29 +190,28 @@ void Worker::init_pos_randomly() {
         return m_book.opening(m_prng.rand<size_t>()); //
     };
 
-    Position& pos = m_engine.position();
-    pos.set_fen(random_startpos());
+    m_pos.set_fen(random_startpos());
 
     // apply `move_count` random moves to opening. If not reached `move_count` and there is no legal moves restart
     const int move_count = 8 + (m_prng.rand<uint32_t>() % 5);
     for (int i = 0; i < move_count; ++i) {
         movegen::ScoredMoveList move_list;
-        movegen::all(move_list, pos);
+        movegen::all(move_list, m_pos);
 
         if (move_list.empty()) { // no legal moves, restart from new opening
-            pos.set_fen(random_startpos());
+            m_pos.set_fen(random_startpos());
             i = -1; // increment is happening after the loop, so this will be 0
         } else {
             // apply random move
             const Move move = move_list[m_prng.rand<size_t>() % move_list.size()].move;
-            pos.make_move(move); // TODO
+            m_pos.make_move(move); // TODO
         }
     }
 
     // initialize engine for search
-    m_engine.main_td().acc_stack.reset(pos);
+    m_engine.main_td().acc_stack.reset(m_pos);
     m_engine.new_game();
-    m_games.reset(pos);
+    m_games.reset(m_pos);
 }
 
 Runner::~Runner() { stop(); }

@@ -52,13 +52,12 @@ void History::reset() {
     }
 };
 
-int History::quiet_score(const ThreadData &td, const Move move, const CounterType ply) const {
-    PieceMove pmove = {move, td.position.piece_at(move.from())};
-    return quiet_history_score(td.position, move) + continuation_history_score(td, pmove, ply) +
-           pawnhist_score(td.position, pmove);
+int History::quiet_score(const ThreadData &td, Position &pos, const Move move, const CounterType ply) const {
+    PieceMove pmove = {move, pos.piece_at(move.from())};
+    return quiet_history_score(pos, move) + continuation_history_score(td, pmove, ply) + pawnhist_score(pos, pmove);
 }
 
-void History::update(const ThreadData &td, const Move best_move, int depth, CounterType ply,
+void History::update(const ThreadData &td, Position &pos, const Move best_move, int depth, CounterType ply,
                      const PieceMoveList &quiets_tried, const PieceMoveList &tacticals_tried) {
     HistoryType quiet_bonus = calculate_score(depth, hist_bonus_mult(), hist_bonus_offset(), hist_bonus_max());
     HistoryType quiet_penalty = -calculate_score(depth, hist_penalty_mult(), hist_penalty_offset(), hist_penalty_max());
@@ -76,26 +75,26 @@ void History::update(const ThreadData &td, const Move best_move, int depth, Coun
         save_killer(best_move, ply);
 
         // Increase the score of the move that caused the beta cutoff
-        update_quiet_history_score(td.position, best_move, quiet_bonus);
-        update_pawn_history(td.position, quiets_tried.back(), pawnhist_bonus);
+        update_quiet_history_score(pos, best_move, quiet_bonus);
+        update_pawn_history(pos, quiets_tried.back(), pawnhist_bonus);
         update_continuation_history_scores(td, quiets_tried.back(), cont_bonus, ply);
 
         // Decrease all the quiet moves scores that did not caused a beta cutoff
         for (size_t idx = 0; idx < quiets_tried.size() - 1; ++idx) {
             const PieceMove pmove = quiets_tried[idx];
-            update_quiet_history_score(td.position, pmove.move, quiet_penalty);
-            update_pawn_history(td.position, pmove, pawnhist_penalty);
+            update_quiet_history_score(pos, pmove.move, quiet_penalty);
+            update_pawn_history(pos, pmove, pawnhist_penalty);
             update_continuation_history_scores(td, pmove, cont_penalty, ply);
         }
 
     } else {
-        update_noisy_history_score(td.position, best_move, capture_bonus);
+        update_noisy_history_score(pos, best_move, capture_bonus);
     }
 
     // Decrease all the noisy moves scores that did not caused a beta cutoff
     for (const auto [move, _] : tacticals_tried) {
         if (move != best_move)
-            update_noisy_history_score(td.position, move, capture_penalty);
+            update_noisy_history_score(pos, move, capture_penalty);
     }
 }
 

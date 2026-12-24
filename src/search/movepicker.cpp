@@ -28,12 +28,15 @@
 
 namespace minke {
 
-MovePicker::MovePicker(ThreadData &td, Move ttmove, int ply, MovePickerType mp_type, ScoreType threshold) {
-    init(td, ttmove, ply, mp_type, threshold);
+MovePicker::MovePicker(ThreadData *td, Position *pos, Move ttmove, int ply, MovePickerType mp_type,
+                       ScoreType threshold) {
+    init(td, pos, ttmove, ply, mp_type, threshold);
 }
 
-void MovePicker::init(ThreadData &td, Move ttmove, int ply, MovePickerType mp_type, ScoreType threshold) {
-    m_td = &td;
+void MovePicker::init(ThreadData *td, Position *pos, Move ttmove, int ply, MovePickerType mp_type,
+                      ScoreType threshold) {
+    m_td = td;
+    m_pos = pos;
     m_ply = ply;
     m_ttmove = ttmove;
     m_mp_type = mp_type;
@@ -54,14 +57,14 @@ Move MovePicker::next_move(bool skip_quiets) {
     switch (m_stage) {
         case PICK_TT:
             m_stage = GEN_NOISY;
-            if ((!skip_quiets || m_ttmove.is_noisy()) && m_td->position.is_pseudo_legal(m_ttmove) &&
-                m_td->position.is_legal(m_ttmove)) {
+            if ((!skip_quiets || m_ttmove.is_noisy()) && m_pos->is_pseudo_legal(m_ttmove) &&
+                m_pos->is_legal(m_ttmove)) {
                 return m_ttmove;
             } else {
             }
             [[fallthrough]];
         case GEN_NOISY:
-            movegen::noisies(m_move_list, m_td->position);
+            movegen::noisies(m_move_list, *m_pos);
             m_end = m_move_list.size();
             score_noisy_moves();
             m_stage = PICK_GOOD_NOISY;
@@ -74,7 +77,7 @@ Move MovePicker::next_move(bool skip_quiets) {
                 const ScoreType see_threshold =
                     m_mp_type == PROBCUT ? m_threshold : -score / 32 + tunable::mp_see_threshold_base();
 
-                if (!Engine::SEE(m_td->position, move, see_threshold)) // Bad noisy
+                if (!Engine::SEE(*m_pos, move, see_threshold)) // Bad noisy
                     m_move_list[m_bad_noisy_end++] = m_move_list[idx];
                 else if (move != m_ttmove)
                     return move;
@@ -93,7 +96,7 @@ Move MovePicker::next_move(bool skip_quiets) {
             }
             [[fallthrough]];
         case GEN_QUIET:
-            movegen::quiets(m_move_list, m_td->position);
+            movegen::quiets(m_move_list, *m_pos);
             m_end = m_move_list.size();
             score_quiet_moves();
             m_stage = PICK_QUIET;
@@ -139,7 +142,7 @@ size_t MovePicker::sort_next_move() {
 void MovePicker::score_quiet_moves() {
     for (size_t i = m_idx; i < m_end; ++i) {
         auto &[move, score] = m_move_list[i];
-        score = m_td->search_history.quiet_score(*m_td, move, m_ply);
+        score = m_td->search_history.quiet_score(*m_td, *m_pos, move, m_ply);
         if (move == m_killer)
             score += tunable::mp_killer1_bonus();
     }
@@ -152,10 +155,10 @@ void MovePicker::score_noisy_moves() {
             if (move.is_ep())
                 return WHITE_PAWN; // color does not matter
             else
-                return m_td->position.piece_at(move.to());
+                return m_pos->piece_at(move.to());
         }();
 
-        score = 20 * SEE_VALUES[captured] + m_td->search_history.noisy_score(m_td->position, move);
+        score = 20 * SEE_VALUES[captured] + m_td->search_history.noisy_score(*m_pos, move);
 
         if (move.is_promotion()) {
             score += SEE_VALUES[move.promotee()] - SEE_VALUES[WHITE_PAWN];

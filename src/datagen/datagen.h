@@ -71,6 +71,7 @@ class Worker {
     void init_pos_randomly();
     void play_game();
 
+    Position m_pos;
     Engine m_engine;
 
     const int m_id;

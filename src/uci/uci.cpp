@@ -237,7 +237,7 @@ void UciHandler::handle_debug() {
     for (ScoredMove scored_move : move_list) {
         std::cout << m_pos.move_to_uci(scored_move.move) << " ";
     }
-    std::cout << "\nNNUE eval: " << m_engine.static_eval() << std::endl;
+    std::cout << "\nNNUE eval: " << m_engine.static_eval(m_pos) << std::endl;
 }
 
 void UciHandler::handle_position(std::istringstream &iss) {
@@ -343,7 +343,9 @@ void UciHandler::handle_bench(std::istringstream &iss) {
     benchmark::run(bench_depth);
 }
 
-void UciHandler::handle_eval() { std::cout << "The position evaluation is " << m_engine.static_eval() << std::endl; }
+void UciHandler::handle_eval() {
+    std::cout << "The position evaluation is " << m_engine.static_eval(m_pos) << std::endl;
+}
 
 void UciHandler::handle_stop() {
     m_engine.stop_search();

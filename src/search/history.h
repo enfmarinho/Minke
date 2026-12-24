@@ -36,10 +36,10 @@ class History {
 
     void reset();
 
-    void update(const ThreadData &td, Move best_move, int depth, CounterType ply, const PieceMoveList &quiets_tried,
-                const PieceMoveList &tacticals_tried);
+    void update(const ThreadData &td, Position &pos, Move best_move, int depth, CounterType ply,
+                const PieceMoveList &quiets_tried, const PieceMoveList &tacticals_tried);
 
-    int quiet_score(const ThreadData &td, Move move, CounterType ply) const;
+    int quiet_score(const ThreadData &td, Position &pos, Move move, CounterType ply) const;
 
     inline HistoryType noisy_score(const Position &position, Move move) {
         const Square to = move.to();

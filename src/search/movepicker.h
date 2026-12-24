@@ -45,10 +45,10 @@ enum MovePickerType {
 class MovePicker {
   public:
     MovePicker() = default;
-    MovePicker(ThreadData &td, Move ttmove, int ply, MovePickerType mp_type, ScoreType threshold = 0);
+    MovePicker(ThreadData *td, Position *pos, Move ttmove, int ply, MovePickerType mp_type, ScoreType threshold = 0);
     ~MovePicker() = default;
 
-    void init(ThreadData &td, Move ttmove, int ply, MovePickerType mp_type, ScoreType threshold = 0);
+    void init(ThreadData *td, Position *pos, Move ttmove, int ply, MovePickerType mp_type, ScoreType threshold = 0);
     Move next_move(bool skip_quiets);
     ScoredMove next_move_scored(bool skip_quiets);
 
@@ -65,6 +65,7 @@ class MovePicker {
     size_t m_idx, m_end, m_bad_noisy_end;
     Move m_ttmove, m_killer;
     ThreadData *m_td;
+    Position *m_pos;
     ScoreType m_threshold;
     int m_ply;
 };

@@ -54,7 +54,7 @@ ScoreType evaluate(const Position& pos, const nnue::accumulator::State& acc_stat
                            bucket);
 }
 
-ScoreType evaluate(ThreadData& td) { return evaluate(td.position, td.acc_stack.update_top(td.position)); }
+ScoreType evaluate(ThreadData& td, Position& position) { return evaluate(position, td.acc_stack.update_top(position)); }
 
 ScoreType adjust(const Position& pos, const ScoreType raw_eval, const ScoreType correction) {
     int adjusted_eval = apply_material_scaling(pos, raw_eval);

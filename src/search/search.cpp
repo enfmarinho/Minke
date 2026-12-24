@@ -261,15 +261,15 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
             return 0;
 
         if (ply >= MAX_SEARCH_DEPTH - 1)
-            return position.in_check() ? 0 : eval::evaluate(td);
+            return position.in_check() ? 0 : eval::evaluate(td, position);
 
         // Upcoming repetition detection
         if (alpha < 0 && position.has_upcoming_repetition(ply)) {
             if (!in_check) {
-                const ScoreType raw_eval = eval::evaluate(td);
-                const HistoryType correction = correction_history.correction(td, ply);
+                const ScoreType raw_eval = eval::evaluate(td, position);
+                const HistoryType correction = correction_history.correction(td, position, ply);
                 const ScoreType adjusted_eval = eval::adjust(position, raw_eval, correction);
-                correction_history.update(td, depth, ply, 0 - adjusted_eval);
+                correction_history.update(td, position, depth, ply, 0 - adjusted_eval);
             }
             alpha = 0;
             if (alpha >= beta)
@@ -317,14 +317,14 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
     }
 
     ScoreType eval, raw_eval;
-    const ScoreType correction_value = correction_history.correction(td, ply);
+    const ScoreType correction_value = correction_history.correction(td, position, ply);
     const ScoreType complexity = std::abs(correction_value);
     if (in_check) {
         eval = node.static_eval = raw_eval = SCORE_NONE;
     } else if (singular_search) {
         eval = raw_eval = node.static_eval;
     } else if (tthit) {
-        raw_eval = tteval != SCORE_NONE ? tteval : eval::evaluate(td);
+        raw_eval = tteval != SCORE_NONE ? tteval : eval::evaluate(td, position);
         eval = node.static_eval = eval::adjust(position, raw_eval, correction_value);
         if (ttscore != SCORE_NONE                        //
             && (ttbound == EXACT                         //
@@ -335,7 +335,7 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
         }
 
     } else {
-        raw_eval = eval::evaluate(td);
+        raw_eval = eval::evaluate(td, position);
         eval = node.static_eval = eval::adjust(position, raw_eval, correction_value);
         m_tt.store(position.hash(), 0, Move::none(), SCORE_NONE, raw_eval, BOUND_EMPTY, ttpv, m_tt.age());
     }
@@ -460,7 +460,7 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
         && !is_decisive(beta)                                                               //
         && (!tthit || ttdepth < depth - 3 || (ttscore != SCORE_NONE && ttscore >= pc_beta)) //
     ) {
-        MovePicker move_picker(td, ttmove, ply, PROBCUT, pc_beta - node.static_eval);
+        MovePicker move_picker(&td, &position, ttmove, ply, PROBCUT, pc_beta - node.static_eval);
         while (true) { // iterate through all moves in move_picker
             const Move move = move_picker.next_move(true);
             if (!move) { // no more moves
@@ -494,7 +494,7 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
     int moves_searched = 0;
 
     bool skip_quiets = false;
-    MovePicker move_picker(td, ttmove, ply, SEARCH);
+    MovePicker move_picker(&td, &position, ttmove, ply, SEARCH);
     PieceMoveList quiets_tried, tacticals_tried;
     while (true) { // iterate through all moves in move_picker
         const Move move = move_picker.next_move(skip_quiets);
@@ -536,7 +536,7 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
             // Quiet History Pruning
             if (lmr_scaled_depth <= history_pruning_max_depth_scaled() //
                 && move.is_quiet()                                     //
-                && td.search_history.quiet_score(td, move, ply) +
+                && td.search_history.quiet_score(td, position, move, ply) +
                            mp_killer1_bonus() * td.search_history.is_killer(move, ply) <
                        quiet_hist_pruning_factor() * depth + quiet_hist_pruning_base() //
             ) {
@@ -673,7 +673,7 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
                 }
 
                 if (!time_over(td) && score >= beta) { // Failed high
-                    td.search_history.update(td, best_move, depth, ply, quiets_tried, tacticals_tried);
+                    td.search_history.update(td, position, best_move, depth, ply, quiets_tried, tacticals_tried);
                     bound = LOWER;
                     break;
                 }
@@ -693,7 +693,7 @@ ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, S
         && (bound == EXACT || (bound == LOWER && best_score > node.static_eval) ||
             (bound == UPPER && best_score < node.static_eval)) //
     ) {
-        correction_history.update(td, depth, ply, best_score - node.static_eval);
+        correction_history.update(td, position, depth, ply, best_score - node.static_eval);
     }
 
     if (!time_over(td) && !singular_search) {
@@ -710,17 +710,17 @@ ScoreType Engine::quiescence(ThreadData &td, Position &position, ScoreType alpha
     else if (position.is_draw(td.position_hashes))
         return 0;
     else if (ply >= MAX_SEARCH_DEPTH - 1)
-        return position.in_check() ? 0 : eval::evaluate(td);
+        return position.in_check() ? 0 : eval::evaluate(td, position);
 
     const bool in_check = position.in_check();
 
     // Upcoming repetition detection
     if (alpha < 0 && position.has_upcoming_repetition(ply)) {
         if (!in_check) {
-            const ScoreType raw_eval = eval::evaluate(td);
-            const HistoryType correction = correction_history.correction(td, ply);
+            const ScoreType raw_eval = eval::evaluate(td, position);
+            const HistoryType correction = correction_history.correction(td, position, ply);
             const ScoreType adjusted_eval = eval::adjust(position, raw_eval, correction);
-            correction_history.update(td, 1, ply, 0 - adjusted_eval);
+            correction_history.update(td, position, 1, ply, 0 - adjusted_eval);
         }
         alpha = 0;
         if (alpha >= beta)
@@ -752,8 +752,9 @@ ScoreType Engine::quiescence(ThreadData &td, Position &position, ScoreType alpha
         node.static_eval = raw_eval = SCORE_NONE;
         best_score = -MAX_SCORE;
     } else if (tthit) {
-        raw_eval = tteval != SCORE_NONE ? tteval : eval::evaluate(td);
-        best_score = node.static_eval = eval::adjust(position, raw_eval, correction_history.correction(td, ply));
+        raw_eval = tteval != SCORE_NONE ? tteval : eval::evaluate(td, position);
+        best_score = node.static_eval =
+            eval::adjust(position, raw_eval, correction_history.correction(td, position, ply));
 
         if (ttscore != SCORE_NONE                              //
             && (ttbound == EXACT                               //
@@ -764,8 +765,9 @@ ScoreType Engine::quiescence(ThreadData &td, Position &position, ScoreType alpha
         }
 
     } else {
-        raw_eval = eval::evaluate(td);
-        best_score = node.static_eval = eval::adjust(position, raw_eval, correction_history.correction(td, ply));
+        raw_eval = eval::evaluate(td, position);
+        best_score = node.static_eval =
+            eval::adjust(position, raw_eval, correction_history.correction(td, position, ply));
         m_tt.store(position.hash(), 0, Move::none(), SCORE_NONE, raw_eval, BOUND_EMPTY, ttpv, m_tt.age());
     }
 
@@ -776,7 +778,7 @@ ScoreType Engine::quiescence(ThreadData &td, Position &position, ScoreType alpha
     alpha = std::max(alpha, best_score);
 
     Move best_move = Move::none();
-    MovePicker move_picker(td, ttmove, ply, QSEARCH);
+    MovePicker move_picker(&td, &position, ttmove, ply, QSEARCH);
     int moves_searched = 0;
     BoundType bound = UPPER;
     while (true) { // iterate through all moves in move_picker
