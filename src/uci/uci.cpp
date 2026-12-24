@@ -201,7 +201,7 @@ void UciHandler::handle_go(std::istringstream &iss) {
     m_engine.limit_search(limits);
 
     m_engine.prepare_search();
-    m_thread = std::thread(&Engine::search, std::ref(m_engine));
+    m_thread = std::thread(&Engine::search, std::ref(m_engine), std::ref(m_pos));
 }
 
 void UciHandler::handle_perft(std::istringstream &iss) {

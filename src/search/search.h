@@ -57,7 +57,6 @@ struct SearchStackEntry {
 struct ThreadData {
     size_t id;
 
-    Position position;
     nnue::accumulator::Stack acc_stack;
     History search_history;
     SearchStackEntry search_stack[MAX_SEARCH_DEPTH];
@@ -70,21 +69,24 @@ struct ThreadData {
     inline bool is_main() const { return id == 0; }
 };
 
-inline void make_move(ThreadData &td, Move move) {
+[[nodiscard]] inline Position make_move(ThreadData &td, Position &pos, Move move) {
     nnue::accumulator::BoardObserver observer = td.acc_stack.push();
-    td.position_hashes.push_back(td.position.hash());
-    td.position.make_move(move, observer);
+    td.position_hashes.push_back(pos.hash());
+    Position copy = pos;
+    copy.make_move(move, observer);
+    return copy;
 }
 
-inline void unmake_move(ThreadData &td, Move move) {
+inline void unmake_move(ThreadData &td) {
     td.acc_stack.pop();
     td.position_hashes.pop_back();
-    td.position.unmake_move(move);
 }
 
-inline void make_null_move(ThreadData &td) { td.position.make_null_move(); }
-
-inline void unmake_null_move(ThreadData &td) { td.position.unmake_null_move(); }
+[[nodiscard]] inline Position make_null_move(Position &pos) {
+    Position copy = pos;
+    copy.make_null_move();
+    return copy;
+}
 
 class Engine {
   public:
@@ -96,7 +98,7 @@ class Engine {
     void prepare_search(const Position &pos);
     inline void limit_search(const SearchLimits &sl) { m_search_limiter.init(sl); }
 
-    std::pair<Move, ScoreType> search();
+    std::pair<Move, ScoreType> search(Position &position);
     inline void stop_search() { m_stop = true; }
     inline bool stopped() const { return m_stop; }
     void wait_until_idle();
@@ -110,19 +112,17 @@ class Engine {
     inline ScoreType static_eval() { return eval::evaluate(*m_main_thread_data); }
     size_t nodes_searched() const;
 
-    Position &position() { return m_main_thread_data->position; }
-    const Position &position() const { return m_main_thread_data->position; }
     ThreadData &main_td() { return *m_main_thread_data; }
     const ThreadData &main_td() const { return *m_main_thread_data; }
 
     static bool SEE(Position &position, Move move, int threshold);
 
   private:
-    std::pair<Move, ScoreType> iterative_deepening(ThreadData &td);
-    ScoreType aspiration(ThreadData &td, CounterType depth, ScoreType prev_score);
-    ScoreType negamax(ThreadData &td, ScoreType alpha, ScoreType beta, CounterType depth, CounterType ply,
-                      bool cutnode);
-    ScoreType quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, CounterType ply);
+    std::pair<Move, ScoreType> iterative_deepening(ThreadData &td, Position &pos);
+    ScoreType aspiration(ThreadData &td, Position &pos, CounterType depth, ScoreType prev_score);
+    ScoreType negamax(ThreadData &td, Position &pos, ScoreType alpha, ScoreType beta, CounterType depth,
+                      CounterType ply, bool cutnode);
+    ScoreType quiescence(ThreadData &td, Position &pos, ScoreType alpha, ScoreType beta, CounterType ply);
 
     inline bool time_over(const ThreadData &td) {
         if (m_stop.load(std::memory_order::relaxed)) {

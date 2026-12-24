@@ -87,25 +87,23 @@ void Engine::prepare_search() {
 }
 
 void Engine::prepare_search(const Position &pos) {
-    m_main_thread_data->position = pos;
     m_main_thread_data->acc_stack.reset(pos);
     m_main_thread_data->init();
 
     for (auto &td : m_threads_data) {
-        td.position = pos;
         td.acc_stack.reset(pos);
         td.init();
     }
 }
 
-std::pair<Move, ScoreType> Engine::search() {
+std::pair<Move, ScoreType> Engine::search(Position &position) {
     assert(m_threads.size() == m_threads_data.size());
 
     m_stop = false;
     for (size_t i = 0; i < m_threads.size(); ++i) {
-        m_threads[i] = std::thread(&Engine::iterative_deepening, this, std::ref(m_threads_data[i]));
+        m_threads[i] = std::thread(&Engine::iterative_deepening, this, std::ref(m_threads_data[i]), std::ref(position));
     }
-    const auto search_result = iterative_deepening(*m_main_thread_data);
+    const auto search_result = iterative_deepening(*m_main_thread_data, position);
     m_stop = true;
 
     m_tt.update_age();
@@ -135,7 +133,6 @@ void Engine::resize_threads(size_t new_size) {
     const ThreadData &main_td = *m_main_thread_data;
     for (size_t i = 0; i < m_threads_data.size(); ++i) {
         m_threads_data[i].id = i + 1;
-        m_threads_data[i].position = main_td.position;
         m_threads_data[i].acc_stack = main_td.acc_stack;
         m_threads_data[i].init();
     }
@@ -149,14 +146,14 @@ size_t Engine::nodes_searched() const {
     return total_nodes;
 }
 
-std::pair<Move, ScoreType> Engine::iterative_deepening(ThreadData &td) {
+std::pair<Move, ScoreType> Engine::iterative_deepening(ThreadData &td, Position &position) {
     Move past_best_move = Move::none();
     ScoreType past_score = -MAX_SCORE;
     ScoreType avg_score = SCORE_NONE;
     CounterType pv_stability = 0;
     CounterType score_stability = 0;
     for (CounterType depth = 1; depth <= std::min(m_search_limiter.max_depth(), MAX_SEARCH_DEPTH - 1); ++depth) {
-        const ScoreType score = aspiration(td, depth, past_score);
+        const ScoreType score = aspiration(td, position, depth, past_score);
         const Move best_move = td.search_stack[0].pv_list.best_move();
         if (time_over(td)) // Search did not finished completely
             break;
@@ -186,7 +183,7 @@ std::pair<Move, ScoreType> Engine::iterative_deepening(ThreadData &td) {
 
         if (td.is_main()) { // main thread
             if (m_report)
-                report_search_info(td.position, depth, score, td.search_stack[0].pv_list);
+                report_search_info(position, depth, score, td.search_stack[0].pv_list);
 
             if (depth > 5) {
                 const double node_fraction =
@@ -201,13 +198,13 @@ std::pair<Move, ScoreType> Engine::iterative_deepening(ThreadData &td) {
     }
 
     if (m_report && td.is_main()) {
-        report_search_result(td.position, past_best_move);
+        report_search_result(position, past_best_move);
     }
 
     return {past_best_move, past_score};
 }
 
-ScoreType Engine::aspiration(ThreadData &td, const CounterType depth, const ScoreType prev_score) {
+ScoreType Engine::aspiration(ThreadData &td, Position &position, const CounterType depth, const ScoreType prev_score) {
     int alpha = -MAX_SCORE;
     int beta = MAX_SCORE;
     int delta = aw_first_window();
@@ -219,7 +216,7 @@ ScoreType Engine::aspiration(ThreadData &td, const CounterType depth, const Scor
     int score = SCORE_NONE;
     CounterType curr_depth = depth;
     while (true) {
-        const ScoreType curr_score = negamax(td, alpha, beta, curr_depth, 0, false);
+        const ScoreType curr_score = negamax(td, position, alpha, beta, curr_depth, 0, false);
 
         if (time_over(td))
             break;
@@ -243,18 +240,17 @@ ScoreType Engine::aspiration(ThreadData &td, const CounterType depth, const Scor
     return score;
 }
 
-ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, CounterType depth, CounterType ply,
-                          const bool cutnode) {
+ScoreType Engine::negamax(ThreadData &td, Position &position, ScoreType alpha, ScoreType beta, CounterType depth,
+                          CounterType ply, const bool cutnode) {
     if (time_over(td)) // Out of time
         return -MAX_SCORE;
     if (depth <= 0)
-        return quiescence(td, alpha, beta, ply);
+        return quiescence(td, position, alpha, beta, ply);
     ++td.nodes_searched;
 
     const bool pv_node = alpha != beta - 1;
     const Move excluded_move = td.search_stack[ply].excluded_move;
     const bool singular_search = !excluded_move.is_none();
-    Position &position = td.position;
     SearchStackEntry &node = td.search_stack[ply];
     const bool in_check = position.in_check();
 
@@ -272,7 +268,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             if (!in_check) {
                 const ScoreType raw_eval = eval::evaluate(td);
                 const HistoryType correction = correction_history.correction(td, ply);
-                const ScoreType adjusted_eval = eval::adjust(td.position, raw_eval, correction);
+                const ScoreType adjusted_eval = eval::adjust(position, raw_eval, correction);
                 correction_history.update(td, depth, ply, 0 - adjusted_eval);
             }
             alpha = 0;
@@ -415,7 +411,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
         && depth <= razoring_max_depth()                      //
         && node.static_eval + razoring_mult() * depth < alpha //
     ) {
-        const ScoreType razor_score = quiescence(td, alpha, beta, ply);
+        const ScoreType razor_score = quiescence(td, position, alpha, beta, ply);
         if (razor_score <= alpha)
             return razor_score;
     }
@@ -441,10 +437,9 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
         const int reduction = (nmp_base_reduction() + depth * nmp_depth_factor()) / 64;
 
-        make_null_move(td);
+        Position copy_pos = make_null_move(position);
         node.curr_pmove = PieceMove::none();
-        const ScoreType null_score = -negamax(td, -beta, -beta + 1, depth - reduction, ply + 1, !cutnode);
-        unmake_null_move(td);
+        const ScoreType null_score = -negamax(td, copy_pos, -beta, -beta + 1, depth - reduction, ply + 1, !cutnode);
 
         if (null_score >= beta) {
             return null_score;
@@ -478,13 +473,13 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
             m_tt.prefetch(position.estimated_key_after(move));
             node.curr_pmove = {move, position.piece_at(move.from())};
-            make_move(td, move);
+            Position copy_pos = make_move(td, position, move);
 
-            int pc_score = -quiescence(td, -pc_beta, -pc_beta + 1, ply + 1);
+            int pc_score = -quiescence(td, copy_pos, -pc_beta, -pc_beta + 1, ply + 1);
             if (pc_score >= pc_beta)
-                pc_score = -negamax(td, -pc_beta, -pc_beta + 1, depth - 4, ply + 1, !cutnode);
+                pc_score = -negamax(td, copy_pos, -pc_beta, -pc_beta + 1, depth - 4, ply + 1, !cutnode);
 
-            unmake_move(td, move);
+            unmake_move(td);
 
             if (pc_score >= pc_beta) {
                 m_tt.store(position.hash(), depth - 3, move, pc_score, raw_eval, LOWER, ttpv, m_tt.age());
@@ -555,7 +550,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
                     margin = see_quiet_pruning_factor() * lmr_depth;
                 } else {
                     margin = see_noisy_pruning_factor() * lmr_depth * lmr_depth -
-                             td.search_history.noisy_score(td.position, move) / noisy_see_pruning_divisor();
+                             td.search_history.noisy_score(position, move) / noisy_see_pruning_divisor();
                 }
                 return std::min(margin, 0);
             }();
@@ -581,7 +576,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
             td.search_stack[ply].excluded_move = ttmove;
             const ScoreType singular_score =
-                negamax(td, singular_beta - 1, singular_beta, singular_depth, ply, cutnode);
+                negamax(td, position, singular_beta - 1, singular_beta, singular_depth, ply, cutnode);
             td.search_stack[ply].excluded_move = Move::none();
 
             if (singular_score < singular_beta) {
@@ -604,7 +599,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
 
         m_tt.prefetch(position.estimated_key_after(move));
         node.curr_pmove = {move, position.piece_at(move.from())};
-        make_move(td, move);
+        Position copy_pos = make_move(td, position, move);
 
         int new_depth = depth + extension - 1;
 
@@ -620,7 +615,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
         td.search_stack[ply + 1].pv_list.clear();
         ScoreType score;
         if (moves_searched == 1) {
-            score = -negamax(td, -beta, -alpha, new_depth, ply + 1, false);
+            score = -negamax(td, copy_pos, -beta, -alpha, new_depth, ply + 1, false);
         } else {
             int scaled_reduction = 0;
             // Late Move Reduction
@@ -628,7 +623,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
                 if (move.is_quiet()) {
                     scaled_reduction = LMR_TABLE[std::min(depth, 63)][std::min(moves_searched, 63)];
 
-                    if (position.checkers_bb()) // Reduce less for moves that give check
+                    if (copy_pos.checkers_bb()) // Reduce less for moves that give check
                         scaled_reduction -= lmr_gives_check_delta();
 
                     scaled_reduction += !improving * lmr_non_improving_delta(); // Reduce more if not improving
@@ -649,22 +644,22 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
             const int lmr_depth = std::min(std::max(new_depth - reduction, 1), new_depth);
 
             td.search_stack[ply].reduction = reduction;
-            score = -negamax(td, -alpha - 1, -alpha, lmr_depth, ply + 1, true);
+            score = -negamax(td, copy_pos, -alpha - 1, -alpha, lmr_depth, ply + 1, true);
             td.search_stack[ply].reduction = 0;
 
             if (score > alpha && lmr_depth < new_depth) {
                 new_depth += score > best_score + lmr_deeper_margin() + lmr_deeper_depth_factor() * new_depth;
                 new_depth -= score < best_score + lmr_shallower_margin() + lmr_shallower_depth_factor() * new_depth;
 
-                score = -negamax(td, -alpha - 1, -alpha, new_depth, ply + 1, !cutnode);
+                score = -negamax(td, copy_pos, -alpha - 1, -alpha, new_depth, ply + 1, !cutnode);
             }
 
             if (pv_node && score > alpha) {
-                score = -negamax(td, -beta, -alpha, new_depth, ply + 1, false);
+                score = -negamax(td, copy_pos, -beta, -alpha, new_depth, ply + 1, false);
             }
         }
 
-        unmake_move(td, move);
+        unmake_move(td);
         assert(score >= -MAX_SCORE);
         td.node_table[move.from_and_to()] += td.nodes_searched - nodes_before_search;
 
@@ -708,9 +703,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
     return best_score;
 }
 
-ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, CounterType ply) {
+ScoreType Engine::quiescence(ThreadData &td, Position &position, ScoreType alpha, ScoreType beta, CounterType ply) {
     ++td.nodes_searched;
-    Position &position = td.position;
     if (time_over(td))
         return -MAX_SCORE;
     else if (position.is_draw(td.position_hashes))
@@ -725,7 +719,7 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
         if (!in_check) {
             const ScoreType raw_eval = eval::evaluate(td);
             const HistoryType correction = correction_history.correction(td, ply);
-            const ScoreType adjusted_eval = eval::adjust(td.position, raw_eval, correction);
+            const ScoreType adjusted_eval = eval::adjust(position, raw_eval, correction);
             correction_history.update(td, 1, ply, 0 - adjusted_eval);
         }
         alpha = 0;
@@ -797,12 +791,10 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
                 break;
         }
         m_tt.prefetch(position.estimated_key_after(move));
-        make_move(td, move);
+        Position copy_pos = make_move(td, position, move);
 
         ++moves_searched;
-        const ScoreType score = -quiescence(td, -beta, -alpha, ply + 1);
-
-        unmake_move(td, move);
+        const ScoreType score = -quiescence(td, copy_pos, -beta, -alpha, ply + 1);
 
         if (score > best_score) {
             best_score = score;

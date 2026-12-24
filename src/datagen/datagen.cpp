@@ -207,7 +207,7 @@ void Worker::init_pos_randomly() {
         } else {
             // apply random move
             const Move move = move_list[m_prng.rand<size_t>() % move_list.size()].move;
-            pos.make_move(move);
+            pos.make_move(move); // TODO
         }
     }
 
