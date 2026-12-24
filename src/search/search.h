@@ -61,6 +61,7 @@ struct ThreadData {
     nnue::accumulator::Stack acc_stack;
     History search_history;
     SearchStackEntry search_stack[MAX_SEARCH_DEPTH];
+    std::vector<HashType> position_hashes;
 
     int64_t nodes_searched;
     int64_t node_table[64 * 64];
@@ -71,11 +72,13 @@ struct ThreadData {
 
 inline void make_move(ThreadData &td, Move move) {
     nnue::accumulator::BoardObserver observer = td.acc_stack.push();
+    td.position_hashes.push_back(td.position.hash());
     td.position.make_move(move, observer);
 }
 
 inline void unmake_move(ThreadData &td, Move move) {
     td.acc_stack.pop();
+    td.position_hashes.pop_back();
     td.position.unmake_move(move);
 }
 

@@ -164,7 +164,7 @@ void Worker::play_game() {
             }
         }
 
-        if (m_engine.position().is_draw()) {
+        if (m_engine.position().is_draw(m_engine.main_td().position_hashes)) {
             result = DRAW;
             score = 0;
         }

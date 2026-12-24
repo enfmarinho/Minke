@@ -21,6 +21,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 
 #include "core/bitboard.h"
@@ -100,7 +101,9 @@ class Position {
         return piece_bb(KNIGHT) || piece_bb(BISHOP) || piece_bb(ROOK) || piece_bb(QUEEN);
     }
     bool has_upcoming_repetition(int ply) const;
-    inline bool is_draw() const { return insufficient_material() || repetition() || is_fifty_move_draw(); }
+    inline bool is_draw(const std::span<HashType>& position_hashes) const {
+        return insufficient_material() || repetition(position_hashes) || is_fifty_move_draw();
+    }
 
     std::string move_to_uci(Move move) const;
     void print() const;
@@ -194,7 +197,7 @@ class Position {
     void calculate_hashes();
 
     bool insufficient_material() const;
-    bool repetition() const;
+    bool repetition(const std::span<HashType>& position_hashes) const;
     bool is_fifty_move_draw() const;
 
     bool pawn_pseudo_legal(Square from, Square to, Move move) const;

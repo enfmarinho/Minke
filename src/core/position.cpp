@@ -23,6 +23,7 @@
 #include <cctype>
 #include <cstdint>
 #include <iostream>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -999,14 +1000,14 @@ bool Position::insufficient_material() const {
     return false;
 }
 
-bool Position::repetition() const {
+bool Position::repetition(const std::span<HashType> &position_hashes) const {
+    const int size = position_hashes.size();
+    const int distance = std::min({m_curr_state.fifty_move_ply, m_curr_state.ply_from_null, size});
     int counter = 0;
-    int distance = std::min(m_curr_state.fifty_move_ply, m_curr_state.ply_from_null);
-    int starting_index = m_history_ply;
 
     const HashType position_hash = hash();
     for (int index = 4; index <= distance; index += 2)
-        if (m_history_stack[starting_index - index].position_hash == position_hash) {
+        if (position_hashes[size - index] == position_hash) {
             if (index < m_history_ply) // 2-fold repetition within the search tree, this avoids cycles
                 return true;
 

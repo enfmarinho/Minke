@@ -49,6 +49,8 @@ void SearchStackEntry::init() {
 }
 
 void ThreadData::init() {
+    position_hashes.reserve(MAX_SEARCH_DEPTH);
+    position_hashes.clear();
     nodes_searched = 0;
     std::memset(node_table, 0, sizeof(node_table));
     for (int i = 0; i < MAX_SEARCH_DEPTH; ++i)
@@ -259,7 +261,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
     // Early return conditions
     const bool root = ply == 0;
     if (!root) {
-        if (position.is_draw())
+        if (position.is_draw(td.position_hashes))
             return 0;
 
         if (ply >= MAX_SEARCH_DEPTH - 1)
@@ -711,7 +713,7 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
     Position &position = td.position;
     if (time_over(td))
         return -MAX_SCORE;
-    else if (position.is_draw())
+    else if (position.is_draw(td.position_hashes))
         return 0;
     else if (ply >= MAX_SEARCH_DEPTH - 1)
         return position.in_check() ? 0 : eval::evaluate(td);
