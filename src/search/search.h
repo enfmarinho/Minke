@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -121,7 +122,14 @@ class Engine {
     ScoreType quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, CounterType ply);
 
     inline bool time_over(const ThreadData &td) {
-        return m_stop || (td.is_main() && m_search_limiter.time_over(td.nodes_searched));
+        if (m_stop.load(std::memory_order::relaxed)) {
+            return true;
+        }
+        if (td.is_main() && m_search_limiter.time_over(td.nodes_searched)) {
+            m_stop.store(true, std::memory_order::relaxed);
+            return true;
+        }
+        return false;
     }
 
     void report_search_info(const Position &pos, CounterType depth, ScoreType eval, const PvList &pv_list);
@@ -134,7 +142,7 @@ class Engine {
     TranspositionTable m_tt;
     CorrectionHistory correction_history;
 
-    bool m_stop{true};
+    std::atomic<bool> m_stop{true};
     bool m_report{true};
 };
 

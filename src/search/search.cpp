@@ -675,7 +675,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
                     node.pv_list.update(best_move, td.search_stack[ply + 1].pv_list);
                 }
 
-                if (score >= beta) { // Failed high
+                if (!time_over(td) && score >= beta) { // Failed high
                     td.search_history.update(td, best_move, depth, ply, quiets_tried, tacticals_tried);
                     bound = LOWER;
                     break;
@@ -690,7 +690,8 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
         return position.in_check() ? -MATE_SCORE + ply : 0;
     }
 
-    if (!in_check                                        //
+    if (!time_over(td)                                   //
+        && !in_check                                     //
         && (best_move.is_none() || best_move.is_quiet()) //
         && (bound == EXACT || (bound == LOWER && best_score > node.static_eval) ||
             (bound == UPPER && best_score < node.static_eval)) //
@@ -820,7 +821,9 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
         return -MATE_SCORE + ply;
     }
 
-    m_tt.store(position.hash(), 0, best_move, best_score, raw_eval, bound, ttpv, m_tt.age());
+    if (!time_over(td)) {
+        m_tt.store(position.hash(), 0, best_move, best_score, raw_eval, bound, ttpv, m_tt.age());
+    }
 
     return best_score;
 }
