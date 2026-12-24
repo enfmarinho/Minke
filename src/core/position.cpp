@@ -1062,6 +1062,11 @@ void Position::hash_ep_key() {
     board_state().pawn_hash ^= ep_key;
 }
 
+int Position::material_count() const {
+    return piece_count(PAWN) + 3 * piece_count(KNIGHT) + 3 * piece_count(BISHOP) + 5 * piece_count(ROOK) +
+           9 * piece_count(QUEEN);
+}
+
 void Position::hash_side_key() { board_state().position_hash ^= zobrist::color_key(); }
 
 std::pair<Square, Square> Position::castling_to_sqs(const Square king_from, const Square rook_from) const {
