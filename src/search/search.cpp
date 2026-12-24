@@ -106,9 +106,10 @@ std::pair<Move, ScoreType> Engine::search() {
     const auto search_result = iterative_deepening(*m_main_thread_data);
     m_stop = true;
 
-    m_tt.update_age();
-
     wait_until_idle(); // join helper threads
+
+    m_tt.update_age();
+    main_td().search_history.age();
 
     return search_result;
 }
