@@ -1,7 +1,8 @@
 # Usage:
-#   make [native|avx2|bmi2|avx512|apple-silicon]    # build for target arch (default: auto-detected)
-#   make PGO=on bmi2                                # two-phase profile-guided build
-#   make EVALFILE=net.nnue bmi2                     # use a custom network file
+#   make [native|scalar|avx2|bmi2|avx512|apple-silicon]    # build for target arch (default: auto-detected)
+#   make PGO=on bmi2                                       # two-phase profile-guided build
+#   make EVALFILE=net.nnue bmi2                            # use a custom network file
+#   native selects the best available SIMD target (if none fall-back to scalar) and scalar builds without SIMD
 
 include config.mk
 
@@ -14,7 +15,8 @@ CXXFLAGS = -O3 -funroll-loops -flto=auto -I src -DNDEBUG -DVERSION=\"$(VERSION)\
 LDFLAGS := -flto=auto
 
 # Arch flags
-NATIVE_FLAGS := -march=native
+SCALAR_FLAGS := -march=native
+NATIVE_FLAGS := $(SCALAR_FLAGS)
 AVX2_FLAGS := -DUSE_AVX2 -DUSE_SIMD -mavx2 -mbmi -mfma
 BMI2_FLAGS := -DUSE_AVX2 -DUSE_SIMD -mavx2 -mbmi -mbmi2 -mfma
 AVX512_FLAGS := -DUSE_AVX512 -DUSE_SIMD -mavx512f -mavx512bw -mavx512vbmi2 -mfma
@@ -71,13 +73,24 @@ endif
 NATIVE_ARCH := $(shell echo | $(CXX) -march=native -E -dM -)
 ifneq ($(findstring __AVX2__, $(NATIVE_ARCH)),)
 	DEFAULT_TARGET := avx2
+	NATIVE_FLAGS := $(AVX2_FLAGS)
 endif
 ifneq ($(findstring __BMI2__, $(NATIVE_ARCH)),)
 	DEFAULT_TARGET := bmi2
+	NATIVE_FLAGS := $(BMI2_FLAGS)
 endif
 ifneq ($(findstring __AVX512F__, $(NATIVE_ARCH)),)
 	ifneq ($(findstring __AVX512BW__, $(NATIVE_ARCH)),)
 		DEFAULT_TARGET := avx512
+		NATIVE_FLAGS := $(AVX512_FLAGS)
+	endif
+endif
+ifndef DEFAULT_TARGET
+	ifneq ($(findstring __aarch64__, $(NATIVE_ARCH)),)
+		ifneq ($(findstring __APPLE__, $(NATIVE_ARCH)),)
+			DEFAULT_TARGET := apple-silicon
+			NATIVE_FLAGS := $(APPLESILICON_FLAGS)
+		endif
 	endif
 endif
 ifndef DEFAULT_TARGET
@@ -129,7 +142,7 @@ define build
 endef
 endif
 
-.PHONY: all evalfile native avx2 bmi2 avx512 apple-silicon build clean
+.PHONY: all evalfile native scalar avx2 bmi2 avx512 apple-silicon build clean
 all: $(DEFAULT_TARGET)
 
 PREPROCESS_DEFINES = $(filter -DUSE_%,$(ARCH_FLAGS))
@@ -155,6 +168,9 @@ evalfile:
 
 native:
 	$(call build,NATIVE,native)
+
+scalar:
+	$(call build,SCALAR,scalar)
 
 avx2:
 	$(call build,AVX2,avx2)
