@@ -32,6 +32,7 @@
 #include "core/types.h"
 #include "core/zobrist.h"
 #include "eval/eval.h"
+#include "eval/wdl.h"
 #include "search/movepicker.h"
 #include "search/tt.h"
 #include "uci/tune.h"
@@ -63,14 +64,15 @@ Engine::Engine() {
 
 void Engine::new_game() {
     clear_tt();
+    correction_history.reset();
+
     m_search_limiter.init();
     for (auto &m_td : m_threads_data) {
         m_td.search_history.reset();
-        m_td.correction_history.reset();
+        correction_history.reset();
         m_td.init();
     }
     m_main_thread_data->search_history.reset();
-    m_main_thread_data->correction_history.reset();
     m_main_thread_data->init();
 }
 
@@ -104,9 +106,10 @@ std::pair<Move, ScoreType> Engine::search() {
     const auto search_result = iterative_deepening(*m_main_thread_data);
     m_stop = true;
 
-    m_tt.update_age();
-
     wait_until_idle(); // join helper threads
+
+    m_tt.update_age();
+    main_td().search_history.age();
 
     return search_result;
 }
@@ -267,9 +270,9 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
         if (alpha < 0 && position.has_upcoming_repetition(ply)) {
             if (!in_check) {
                 const ScoreType raw_eval = eval::evaluate(td);
-                const HistoryType correction = td.correction_history.correction(td, ply);
+                const HistoryType correction = correction_history.correction(td, ply);
                 const ScoreType adjusted_eval = eval::adjust(td.position, raw_eval, correction);
-                td.correction_history.update(td, depth, ply, 0 - adjusted_eval);
+                correction_history.update(td, depth, ply, 0 - adjusted_eval);
             }
             alpha = 0;
             if (alpha >= beta)
@@ -317,7 +320,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
     }
 
     ScoreType eval, raw_eval;
-    const ScoreType correction_value = td.correction_history.correction(td, ply);
+    const ScoreType correction_value = correction_history.correction(td, ply);
     const ScoreType complexity = std::abs(correction_value);
     if (in_check) {
         eval = node.static_eval = raw_eval = SCORE_NONE;
@@ -673,7 +676,7 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
                     node.pv_list.update(best_move, td.search_stack[ply + 1].pv_list);
                 }
 
-                if (score >= beta) { // Failed high
+                if (!time_over(td) && score >= beta) { // Failed high
                     td.search_history.update(td, best_move, depth, ply, quiets_tried, tacticals_tried);
                     bound = LOWER;
                     break;
@@ -688,12 +691,13 @@ ScoreType Engine::negamax(ThreadData &td, ScoreType alpha, ScoreType beta, Count
         return position.in_check() ? -MATE_SCORE + ply : 0;
     }
 
-    if (!in_check                                        //
+    if (!time_over(td)                                   //
+        && !in_check                                     //
         && (best_move.is_none() || best_move.is_quiet()) //
         && (bound == EXACT || (bound == LOWER && best_score > node.static_eval) ||
             (bound == UPPER && best_score < node.static_eval)) //
     ) {
-        td.correction_history.update(td, depth, ply, best_score - node.static_eval);
+        correction_history.update(td, depth, ply, best_score - node.static_eval);
     }
 
     if (!time_over(td) && !singular_search) {
@@ -719,9 +723,9 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
     if (alpha < 0 && position.has_upcoming_repetition(ply)) {
         if (!in_check) {
             const ScoreType raw_eval = eval::evaluate(td);
-            const HistoryType correction = td.correction_history.correction(td, ply);
+            const HistoryType correction = correction_history.correction(td, ply);
             const ScoreType adjusted_eval = eval::adjust(td.position, raw_eval, correction);
-            td.correction_history.update(td, 1, ply, 0 - adjusted_eval);
+            correction_history.update(td, 1, ply, 0 - adjusted_eval);
         }
         alpha = 0;
         if (alpha >= beta)
@@ -754,7 +758,7 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
         best_score = -MAX_SCORE;
     } else if (tthit) {
         raw_eval = tteval != SCORE_NONE ? tteval : eval::evaluate(td);
-        best_score = node.static_eval = eval::adjust(position, raw_eval, td.correction_history.correction(td, ply));
+        best_score = node.static_eval = eval::adjust(position, raw_eval, correction_history.correction(td, ply));
 
         if (ttscore != SCORE_NONE                              //
             && (ttbound == EXACT                               //
@@ -766,7 +770,7 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
 
     } else {
         raw_eval = eval::evaluate(td);
-        best_score = node.static_eval = eval::adjust(position, raw_eval, td.correction_history.correction(td, ply));
+        best_score = node.static_eval = eval::adjust(position, raw_eval, correction_history.correction(td, ply));
         m_tt.store(position.hash(), 0, Move::none(), SCORE_NONE, raw_eval, BOUND_EMPTY, ttpv, m_tt.age());
     }
 
@@ -818,7 +822,9 @@ ScoreType Engine::quiescence(ThreadData &td, ScoreType alpha, ScoreType beta, Co
         return -MATE_SCORE + ply;
     }
 
-    m_tt.store(position.hash(), 0, best_move, best_score, raw_eval, bound, ttpv, m_tt.age());
+    if (!time_over(td)) {
+        m_tt.store(position.hash(), 0, best_move, best_score, raw_eval, bound, ttpv, m_tt.age());
+    }
 
     return best_score;
 }
@@ -907,7 +913,7 @@ void Engine::report_search_info(const Position &pos, const CounterType depth, co
     if (is_decisive(eval)) {
         std::cout << " score mate " << (eval < 0 ? "-" : "") << (MATE_SCORE - std::abs(eval) + 1) / 2;
     } else {
-        std::cout << " score cp " << normalize_score(eval);
+        std::cout << " score cp " << normalize_score(eval, pos.material_count());
     }
 
     const size_t nodes = nodes_searched();

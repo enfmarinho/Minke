@@ -49,6 +49,18 @@ void History::reset() {
     }
 };
 
+void History::age() {
+    for (int c = WHITE; c <= BLACK; ++c) {
+        for (int from_to = 0; from_to < NO_SQ * NO_SQ; ++from_to) {
+            for (int from_t = 0; from_t < 2; ++from_t) {
+                for (int to_t = 0; to_t < 2; ++to_t) {
+                    m_quiet_history[c][from_to][from_t][to_t].value *= (quiet_history_age_factor() / 1024.0);
+                }
+            }
+        }
+    }
+}
+
 int History::quiet_score(const ThreadData &td, const Move move, const CounterType ply) const {
     PieceMove pmove = {move, td.position.piece_at(move.from())};
     return quiet_history_score(td.position, move) + continuation_history_score(td, pmove, ply);

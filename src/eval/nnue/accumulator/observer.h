@@ -36,6 +36,9 @@ struct UpdateContext {
     StaticVector<ThreatDelta, MAX_THREATS_FEATURES> threats_added;
     StaticVector<ThreatDelta, MAX_THREATS_FEATURES> threats_removed;
 
+    StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> pawn_pairs_added;
+    StaticVector<PawnPairDelta, MAX_PAWN_PAIR_FEATURES> pawn_pairs_removed;
+
     std::array<Square, 2> king_sqs{};
 };
 

@@ -132,6 +132,7 @@ class Position {
     inline HashType major_pieces_hash() const { return board_state().major_pieces_hash; }
     inline int game_ply() const { return m_game_clock_ply; }
     inline int halfmove_clock() const { return m_curr_state.fifty_move_ply; }
+    int material_count() const;
     inline int piece_count(Piece piece) const { return piece_bb(piece).popcount(); }
     inline int piece_count(PieceType piece_type) const {
         return (m_pieces[piece_type] | m_pieces[piece_type + COLOR_OFFSET]).popcount();
