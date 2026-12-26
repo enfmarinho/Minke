@@ -110,6 +110,6 @@ void SparseIterator::update(simd::vepu8 a, simd::vepu8 b) {
 
 #endif
 
-#endif // #if USE_SIMD
-
 } // namespace minke::nnue
+
+#endif // #if USE_SIMD

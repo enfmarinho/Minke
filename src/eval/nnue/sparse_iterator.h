@@ -68,11 +68,13 @@ class SparseIterator {
     size_t m_count = 0;
 };
 
+} // namespace minke::nnue
+
 #else
 
+namespace minke::nnue {
 // Not needed for scalar inference
 class SparseIterator {};
+} // namespace minke::nnue
 
 #endif // #if USE_SIMD
-
-} // namespace minke::nnue
