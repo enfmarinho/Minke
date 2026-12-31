@@ -130,7 +130,7 @@ void run(const int bench_depth) {
     }
 
     bool first = true;
-    for (auto e : activation_table) {
+    for (auto e : nnue::activation_table) {
         if (!first)
             out_file << ", ";
         out_file << e;
